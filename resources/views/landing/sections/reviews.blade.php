@@ -8,7 +8,7 @@
         : collect();
     $shots = collect((array) $section->get('screenshots', []))->filter(fn ($s) => ! empty($s['image']))->map(fn ($s) => $disk->url($s['image']))->values();
     $carousel = $section->get('display') === 'carousel';
-    $card = 'rounded-2xl border border-stone-200 bg-white p-5 text-left';
+    $card = 'glass-card p-5 text-left';
 @endphp
 @if ($reviews->isNotEmpty() || $shots->isNotEmpty())
     <section class="mx-auto max-w-5xl px-4 py-10">

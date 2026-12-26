@@ -2,7 +2,7 @@
 <div x-data="{ open: false }" x-on:open-cart.window="open = true; $wire.set('opened', true)" x-on:keydown.escape.window="open = false">
     <div x-cloak x-show="open" x-transition.opacity class="fixed inset-0 z-[60] bg-black/40" x-on:click="open = false"></div>
     <aside x-cloak x-show="open" x-transition:enter="transition duration-200" x-transition:enter-start="translate-x-full" x-transition:leave="transition duration-200" x-transition:leave-end="translate-x-full"
-           class="fixed inset-y-0 right-0 z-[61] flex w-full max-w-[400px] flex-col bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label="{{ __('Shopping cart') }}">
+           class="fixed inset-y-0 right-0 z-[61] flex w-full max-w-[400px] flex-col glass shadow-2xl" role="dialog" aria-modal="true" aria-label="{{ __('Shopping cart') }}">
         <div class="flex items-center justify-between border-b border-stone-100 px-6 py-3.5">
             <p class="text-[14px] font-semibold tracking-wide text-[#232930] uppercase">{{ __('Shopping cart') }}</p>
             <button type="button" x-on:click="open = false" class="inline-flex items-center gap-1.5 text-[14px] text-[#232930] hover:text-accent">{{ __('Close') }} <x-icon name="arrow-right" class="size-4" /></button>
@@ -13,7 +13,7 @@
                 <p class="py-16 text-center text-[14px] text-[#888]">{{ __('Loading…') }}</p>
             @else
             @forelse ($lines as $line)
-                <div class="relative flex items-center gap-3 rounded-md bg-white p-2 pr-9 shadow-[0_1px_6px_rgba(0,0,0,.08)]" wire:key="dl-{{ $line->itemId }}">
+                <div class="glass-card relative flex items-center gap-3 p-2 pr-9" wire:key="dl-{{ $line->itemId }}">
                     <span class="size-14 shrink-0 overflow-hidden rounded border border-stone-200">
                         @if ($line->product->primaryImage)<img src="{{ $line->product->primaryImage->url('thumb') }}" alt="" width="56" height="56" class="size-full object-cover">@endif
                     </span>
@@ -48,7 +48,7 @@
                 </div>
                 <x-carousel :dots="false" gap="gap-3" :label="__('You May Also Like')">
                     @foreach ($suggestions as $s)
-                        <div class="flex w-[85%] shrink-0 snap-start items-center gap-3 rounded-md border border-stone-200 bg-white p-3" wire:key="sg-{{ $s->id }}">
+                        <div class="glass-card flex w-[85%] shrink-0 snap-start items-center gap-3 p-3" wire:key="sg-{{ $s->id }}">
                             <span class="size-14 shrink-0 overflow-hidden rounded">@if ($s->primaryImage)<img src="{{ $s->primaryImage->url('thumb') }}" alt="" width="56" height="56" loading="lazy" class="size-full object-cover">@endif</span>
                             <div class="min-w-0">
                                 <p class="line-clamp-1 text-[13px] font-semibold text-[#232930]">{{ $s->name }}</p>

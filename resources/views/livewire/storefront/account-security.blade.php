@@ -10,7 +10,7 @@
         <h2 class="mt-8 text-[20px] font-bold text-[#232930]">{{ __('Sign-in & security') }}</h2>
         <p x-show="msg" x-cloak x-text="msg" role="status" class="mt-3 rounded-lg bg-emerald-50 px-4 py-2.5 text-[14px] text-emerald-800"></p>
 
-        <div class="mt-4 divide-y divide-stone-100 overflow-hidden rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,.05)]">
+        <div class="mt-4 glass-card divide-y divide-stone-100 overflow-hidden">
             {{-- Name and email --}}
             <div>
                 <div class="{{ $row }}">

@@ -2,7 +2,7 @@
 <div>
     @if ($customer)
         {{-- Signed in --}}
-        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-5 shadow-[0_1px_4px_rgba(0,0,0,.05)]">
+        <div class="glass-card flex flex-wrap items-center justify-between gap-3 p-5">
             <div class="flex min-w-0 items-center gap-3">
                 <div class="relative shrink-0">
                     <label for="avatar-input" class="group relative block size-16 cursor-pointer overflow-hidden rounded-full bg-accent-50 text-accent ring-2 ring-white focus-within:ring-accent" title="{{ __('Change profile picture') }}">
@@ -36,7 +36,7 @@
 
         @if (! $customer->phone)
             {{-- Google account without a mobile number: orders are kept by mobile number. --}}
-            <div class="mt-6 rounded-2xl bg-white p-5 shadow-[0_1px_4px_rgba(0,0,0,.05)] sm:p-6">
+            <div class="glass-card mt-6 p-5 sm:p-6">
                 <h2 class="text-[17px] font-bold text-[#232930]">{{ __('Add your mobile number') }}</h2>
                 <p class="mt-1 text-[14px] text-[#646464]">{{ __('Your orders are saved with your mobile number. Add it once to see them here, and to keep access to your account if you ever lose your Google account.') }}</p>
                 @if (! $smsReady)
@@ -59,9 +59,9 @@
 
         <h2 class="mt-8 text-[20px] font-bold text-[#232930]">{{ __('My orders') }}</h2>
         @if ($orders->isEmpty())
-            <p class="mt-4 rounded-2xl bg-white p-6 text-center text-[#646464]">{{ __('No orders yet.') }} <a href="{{ route('shop') }}" class="font-semibold text-accent">{{ __('Start shopping') }}</a></p>
+            <p class="glass-card mt-4 p-6 text-center text-[#646464]">{{ __('No orders yet.') }} <a href="{{ route('shop') }}" class="font-semibold text-accent">{{ __('Start shopping') }}</a></p>
         @else
-            <ul class="mt-4 divide-y divide-stone-100 overflow-hidden rounded-2xl bg-white shadow-[0_1px_4px_rgba(0,0,0,.05)]">
+            <ul class="glass-card mt-4 divide-y divide-stone-100 overflow-hidden">
                 @foreach ($orders as $order)
                     <li class="flex flex-wrap items-center justify-between gap-3 p-4">
                         <div>
@@ -83,7 +83,7 @@
             <h2 class="mt-8 text-[20px] font-bold text-[#232930]">{{ __('My questions') }}</h2>
             <ul class="mt-4 space-y-3">
                 @foreach ($questions as $q)
-                    <li class="rounded-2xl bg-white p-4 shadow-[0_1px_4px_rgba(0,0,0,.05)]">
+                    <li class="glass-card p-4">
                         <a href="{{ $q->product?->url() }}#questions" class="text-[13px] font-semibold text-accent">{{ $q->product?->name }}</a>
                         <p class="mt-1 text-[14px] font-medium text-[#232930]">{{ $q->question }}</p>
                         @if ($q->isAnswered())

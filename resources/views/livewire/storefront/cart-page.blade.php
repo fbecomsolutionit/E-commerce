@@ -10,7 +10,7 @@
         </div>
     @else
         <div class="grid gap-8 lg:grid-cols-3">
-            <ul class="divide-y divide-stone-100 rounded-2xl border border-stone-200 lg:col-span-2">
+            <ul class="glass-card divide-y divide-stone-100 lg:col-span-2">
                 @foreach ($lines as $line)
                     <li wire:key="line-{{ $line->itemId }}" class="flex gap-4 p-4">
                         <a href="{{ $line->product->url() }}" class="shrink-0">
@@ -45,7 +45,7 @@
                 @endforeach
             </ul>
 
-            <aside class="h-fit rounded-2xl border border-stone-200 bg-stone-50 p-5 lg:sticky lg:top-36">
+            <aside class="glass-card h-fit p-5 lg:sticky lg:top-36">
                 <dl class="space-y-2 text-sm">
                     <div class="flex justify-between"><dt class="text-stone-600">{{ __('Subtotal') }}</dt><dd class="font-semibold">{{ Money::format($subtotal) }}</dd></div>
                     <div class="flex justify-between"><dt class="text-stone-600">{{ __('Delivery') }}</dt><dd class="text-stone-500">{{ __('Calculated at checkout') }}</dd></div>

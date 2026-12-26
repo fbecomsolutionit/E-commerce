@@ -15,7 +15,7 @@
                  money(poisha) { const t = poisha / 100; return @js((string) settings('business.currency_symbol', '৳')) + t.toLocaleString('en-IN', { minimumFractionDigits: t % 1 ? 2 : 0, maximumFractionDigits: 2 }) },
                  async add() { if (! this.picked.length || this.busy) return; this.busy = true; try { await $wire.add(this.picked) } finally { this.busy = false } },
              }"
-             class="-mx-1 mt-5 rounded-[8px] bg-white p-4 shadow-[0_2px_4px_rgba(0,0,0,.10)] sm:mx-0 md:p-6">
+             class="glass-card -mx-1 mt-5 p-4 sm:mx-0 md:p-6">
         <h2 id="bought-together-heading" class="inline-block border-b border-[#ddd] pb-3 text-[14px] leading-5 font-semibold text-[#232930] md:text-[20px]">{{ __('Frequently bought together') }}</h2>
 
         <div class="mt-[3px] grid grid-cols-2 gap-2 md:mt-0 md:flex md:items-center md:gap-4">

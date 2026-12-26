@@ -2,7 +2,7 @@
     $avg = $product->review_count > 0 ? $product->rating_avg / 100 : 0;
     $recommended = $total > 0 ? round(($breakdown[5] + $breakdown[4]) / $total * 100, 2) : 0;
 @endphp
-<section class="rounded-md bg-white p-5 shadow-[0_2px_4px_rgba(0,0,0,.08)] sm:p-6" aria-labelledby="reviews-heading">
+<section class="glass-card p-5 sm:p-6" aria-labelledby="reviews-heading">
     <h2 id="reviews-heading" class="sr-only">{{ __('Customer reviews') }}</h2>
     <div class="grid gap-10 lg:grid-cols-[1fr_2fr]">
         {{-- Summary --}}

@@ -160,24 +160,24 @@
 
         {{-- Description / reviews tabs --}}
         <div id="product-tabs" x-data="{ tabs: @js($tabs), tab: 'description' }" x-init="if (tabs.includes(location.hash.slice(1))) tab = location.hash.slice(1)" x-on:show-tab.window="if (tabs.includes($event.detail)) tab = $event.detail" class="mt-10 scroll-mt-4">
-            <div class="flex gap-3 rounded-md bg-white p-2.5 shadow-[0_2px_4px_rgba(0,0,0,.08)]" role="tablist">
-                <button type="button" role="tab" :aria-selected="tab === 'description'" x-on:click="tab = 'description'" class="rounded-[4px] px-4 py-3 text-[14px] font-semibold sm:px-6" :class="tab === 'description' ? 'bg-[#f4f4f4] text-[#232930]' : 'bg-[#f4f4f4] text-[#646464] opacity-70'">{{ __('Description') }}</button>
+            <div class="glass-card flex gap-3 overflow-x-auto p-2.5" role="tablist">
+                <button type="button" role="tab" :aria-selected="tab === 'description'" x-on:click="tab = 'description'" class="shrink-0 rounded-[4px] px-4 py-3 text-[14px] font-semibold whitespace-nowrap sm:px-6" :class="tab === 'description' ? 'bg-[#f4f4f4] text-[#232930]' : 'bg-[#f4f4f4] text-[#646464] opacity-70'">{{ __('Description') }}</button>
                 @if ($youtubeId)
-                <button type="button" role="tab" :aria-selected="tab === 'video'" x-on:click="tab = 'video'" class="rounded-[4px] px-4 py-3 text-[14px] font-semibold sm:px-6" :class="tab === 'video' ? 'bg-[#f4f4f4] text-[#232930]' : 'bg-[#f4f4f4] text-[#646464] opacity-70'">{{ __('Product Video') }}</button>
+                <button type="button" role="tab" :aria-selected="tab === 'video'" x-on:click="tab = 'video'" class="shrink-0 rounded-[4px] px-4 py-3 text-[14px] font-semibold whitespace-nowrap sm:px-6" :class="tab === 'video' ? 'bg-[#f4f4f4] text-[#232930]' : 'bg-[#f4f4f4] text-[#646464] opacity-70'">{{ __('Product Video') }}</button>
                 @endif
-                @if ($showReviews)<button type="button" role="tab" :aria-selected="tab === 'reviews'" x-on:click="tab = 'reviews'" class="rounded-[4px] px-4 py-3 text-[14px] font-semibold sm:px-6" :class="tab === 'reviews' ? 'bg-[#f4f4f4] text-[#232930]' : 'bg-[#f4f4f4] text-[#646464] opacity-70'">{{ __('Customer Reviews (:count)', ['count' => $product->review_count]) }}</button>@endif
-                @if ($showQuestions)<button type="button" role="tab" :aria-selected="tab === 'questions'" x-on:click="tab = 'questions'" class="rounded-[4px] px-4 py-3 text-[14px] font-semibold sm:px-6" :class="tab === 'questions' ? 'bg-[#f4f4f4] text-[#232930]' : 'bg-[#f4f4f4] text-[#646464] opacity-70'">{{ __('Questions (:count)', ['count' => $questionCount]) }}</button>@endif
+                @if ($showReviews)<button type="button" role="tab" :aria-selected="tab === 'reviews'" x-on:click="tab = 'reviews'" class="shrink-0 rounded-[4px] px-4 py-3 text-[14px] font-semibold whitespace-nowrap sm:px-6" :class="tab === 'reviews' ? 'bg-[#f4f4f4] text-[#232930]' : 'bg-[#f4f4f4] text-[#646464] opacity-70'">{{ __('Customer Reviews (:count)', ['count' => $product->review_count]) }}</button>@endif
+                @if ($showQuestions)<button type="button" role="tab" :aria-selected="tab === 'questions'" x-on:click="tab = 'questions'" class="shrink-0 rounded-[4px] px-4 py-3 text-[14px] font-semibold whitespace-nowrap sm:px-6" :class="tab === 'questions' ? 'bg-[#f4f4f4] text-[#232930]' : 'bg-[#f4f4f4] text-[#646464] opacity-70'">{{ __('Questions (:count)', ['count' => $questionCount]) }}</button>@endif
             </div>
 
             @if ($hasBlocks && $placement === 'description')
                 {{-- The owner's design takes the place of the default description. --}}
                 <div x-show="tab === 'description'" class="mt-6"><x-product-design :design="$design" :product="$product" /></div>
             @else
-            <section x-show="tab === 'description'" class="mt-6 rounded-md bg-white p-6 shadow-[0_2px_4px_rgba(0,0,0,.08)]" aria-labelledby="details-heading">
+            <section x-show="tab === 'description'" class="glass-card mt-6 p-6" aria-labelledby="details-heading">
                 <h2 id="details-heading" class="relative inline-block pb-2 text-[16px] font-bold text-[#232930] after:absolute after:bottom-0 after:left-0 after:h-[3px] after:w-[60px] after:bg-accent">{{ __('Product details') }}</h2>
                 @if ($product->short_description)<p class="mt-5 text-[14px] leading-relaxed text-[#232930]">{{ $product->short_description }}</p>@endif
                 {{-- Description HTML is sanitised when saved (HtmlSanitizer). --}}
-                <div class="mt-4 max-w-none space-y-3 text-[14px] leading-relaxed text-[#232930] [&_a]:text-accent [&_a]:underline [&_h3]:mt-6 [&_h3]:font-bold [&_ol]:list-decimal [&_ol]:pl-6 [&_table]:w-full [&_td]:border [&_td]:border-stone-200 [&_td]:p-2 [&_ul]:list-disc [&_ul]:pl-6">
+                <div class="mt-4 max-w-none space-y-3 text-[14px] leading-relaxed break-words text-[#232930] [&_a]:text-accent [&_a]:underline [&_h3]:mt-6 [&_h3]:font-bold [&_img]:h-auto [&_img]:max-w-full [&_ol]:list-decimal [&_ol]:pl-6 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:w-full [&_table]:overflow-x-auto [&_td]:border [&_td]:border-stone-200 [&_td]:p-2 [&_ul]:list-disc [&_ul]:pl-6">
                     {!! $product->description !!}
                 </div>
             </section>
@@ -188,7 +188,7 @@
 
             @if ($youtubeId)
                 {{-- Video card: shown under the description and on its own tab. The YouTube player loads only when played. --}}
-                <section x-show="tab === 'description' || tab === 'video'" class="mt-6 rounded-md bg-white p-4 shadow-[0_2px_4px_rgba(0,0,0,.08)] sm:px-6 sm:pt-8 sm:pb-6" aria-labelledby="video-heading">
+                <section x-show="tab === 'description' || tab === 'video'" class="glass-card mt-6 p-4 sm:px-6 sm:pt-8 sm:pb-6" aria-labelledby="video-heading">
                     <h2 id="video-heading" class="relative mb-6 inline-block pb-2 text-[15px] font-bold text-[#232930] after:absolute after:bottom-0 after:left-0 after:h-[3px] after:w-[60px] after:bg-accent">{{ __('Video') }}</h2>
                     <div class="h-[150px] w-full overflow-hidden bg-black sm:h-[300px] lg:h-[460px]" x-data="{ play: false }">
                         <button type="button" x-show="!play" x-on:click="play = true" class="group relative size-full" aria-label="{{ __('Play video') }}">

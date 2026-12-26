@@ -9,11 +9,11 @@
             <span class="mx-auto grid size-16 place-items-center rounded-full bg-brand-50 text-brand"><x-icon name="check" class="size-8" /></span>
             <h1 class="mt-5 text-2xl font-bold text-stone-900 sm:text-3xl">{{ __('Thank you! Your order has been placed.') }}</h1>
             <p class="mt-2 text-stone-600">{{ __('We will call you soon to confirm your order.') }}</p>
-            <p class="mt-4 inline-block rounded-xl bg-stone-100 px-4 py-2 font-mono text-lg font-bold tracking-wider text-stone-900">{{ $order->order_number }}</p>
+            <p class="mt-4 glass-chip inline-block px-4 py-2 font-mono text-lg font-bold tracking-wider text-stone-900">{{ $order->order_number }}</p>
             <p class="mt-1 text-xs text-stone-500">{{ __('Keep this order number to track your order.') }}</p>
         </div>
 
-        <div class="mt-8 rounded-2xl border border-stone-200">
+        <div class="glass-card mt-8">
             <ul class="divide-y divide-stone-100 px-5 text-sm">
                 @foreach ($order->items as $item)
                     <li class="flex justify-between gap-4 py-3">
@@ -30,7 +30,7 @@
             </dl>
         </div>
 
-        <div class="mt-6 rounded-2xl border border-stone-200 p-5 text-sm">
+        <div class="glass-card mt-6 p-5 text-sm">
             <p class="font-semibold text-stone-900">{{ __('Delivery to') }}</p>
             <p class="mt-1 text-stone-700">{{ $order->shipping_name }} · {{ $order->shipping_phone }}</p>
             <p class="text-stone-700">{{ $order->shipping_address }}@if ($order->thana_name), {{ $order->thana_name }}@endif @if ($order->district_name), {{ $order->district_name }}@endif</p>

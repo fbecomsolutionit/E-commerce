@@ -3,7 +3,7 @@
 @foreach ($bundles as $bundle)
     {{-- Display only: the cart works out the bundle price again on the server. --}}
     <section wire:key="bundle-{{ $bundle['promotion']->id }}" aria-label="{{ $bundle['promotion']->name }}"
-             class="-mx-1 mt-5 rounded-[8px] bg-white p-4 shadow-[0_2px_4px_rgba(0,0,0,.10)] sm:mx-0 md:p-6">
+             class="glass-card -mx-1 mt-5 p-4 sm:mx-0 md:p-6">
         <h2 class="inline-block border-b border-[#ddd] pb-3 text-[14px] leading-5 font-semibold text-[#232930] md:text-[20px]">{{ __('Bought together') }}: {{ $bundle['promotion']->name }}</h2>
         <div class="mt-3 grid grid-cols-2 gap-2 md:flex md:items-center md:gap-4">
             @foreach ($bundle['items'] as $i => $item)

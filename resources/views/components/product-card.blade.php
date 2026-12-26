@@ -12,7 +12,7 @@
     $portrait = settings('storefront.image_shape', 'square') === 'portrait';
     $stockLeft = settings('storefront.show_stock_left', false) && $product->isLowStock() ? $product->availableStock() : null;
 @endphp
-<article {{ $attributes->merge(['class' => 'hs-pcard group relative flex min-h-full flex-col rounded-[6px] border border-[#e3ddd5] bg-white p-2']) }}>
+<article {{ $attributes->merge(['class' => 'hs-pcard glass-card group relative flex min-h-full flex-col overflow-hidden p-2']) }}>
     <a href="{{ $product->url() }}" @class(['relative block overflow-hidden bg-white', 'aspect-[3/4]' => $portrait, 'aspect-square lg:aspect-[263/237]' => ! $portrait]) tabindex="-1" aria-hidden="true">
         @if ($product->primaryImage)
             <img src="{{ $product->primaryImage->url('card') }}"

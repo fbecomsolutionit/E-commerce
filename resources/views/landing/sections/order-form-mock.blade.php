@@ -1,6 +1,6 @@
 {{-- Builder and template previews: a picture of the order form (the page is not saved, so nothing can be ordered here). --}}
 @php use App\Domain\Support\Money; @endphp
-<div class="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 text-stone-900 shadow-sm">
+<div class="glass-card space-y-4 p-5 text-stone-900">
     @forelse ($page->products->filter(fn ($lp) => $lp->product) as $lp)
         @php $regular = $lp->variant->price ?? $lp->product->price; $price = $lp->offer_price ?? $regular; @endphp
         <div class="flex items-center gap-3 rounded-xl border border-stone-200 p-3">

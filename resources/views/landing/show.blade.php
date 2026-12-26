@@ -48,7 +48,7 @@
     <div class="bg-amber-400 px-4 py-2 text-center text-sm font-semibold text-amber-950">Preview — this page is not live (status: {{ $page->status }}).</div>
 @endif
 
-<header class="border-b border-stone-100 bg-white">
+<header class="glass">
     <div class="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
         <a href="{{ route('home') }}" class="flex items-center gap-2">
             @if ($logo)<img src="{{ Storage::disk('public')->url($logo) }}" alt="{{ $siteName }}" class="h-8 w-auto">@else<span class="text-lg font-bold">{{ $siteName }}</span>@endif
@@ -82,7 +82,7 @@
     <x-attribution class="mt-1 text-stone-400" />
 </footer>
 
-<div data-kb-hide class="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-stone-200 bg-white p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:hidden">
+<div data-kb-hide class="glass-nav fixed inset-x-0 bottom-0 z-30 flex gap-2 p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:hidden">
     @if ($phone)<a href="tel:{{ $phone }}" class="hs-btn-secondary px-4" aria-label="{{ __('Call') }}"><x-icon name="phone" class="size-5" /></a>@endif
     <a href="#order" class="flex-1 rounded-xl bg-accent py-3 text-center text-base font-bold text-white">{{ $buttonText }}</a>
 </div>

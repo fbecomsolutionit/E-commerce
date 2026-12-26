@@ -14,7 +14,7 @@
                 </li>
             @endforeach
         </ul>
-        <div class="rounded-2xl border border-stone-200 bg-white p-5">
+        <div class="glass-card p-5">
             @if ($joined)
                 <p class="rounded-lg bg-emerald-50 px-4 py-3 font-medium text-emerald-800" role="status">{{ __('You are on the waitlist. We will send you an SMS when the pre-order opens.') }}</p>
             @else
@@ -61,7 +61,7 @@
         @endforeach
     </ul>
 
-    <div class="grid gap-4 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-2">
+    <div class="grid gap-4 glass-card p-5 sm:grid-cols-2">
         <div class="sm:col-span-2">
             <label for="lo-name" class="hs-label">{{ __('Full name') }} *</label>
             <input id="lo-name" type="text" wire:model.blur="name" autocomplete="name" class="hs-input py-3" @error('name') aria-invalid="true" @enderror>
@@ -95,7 +95,7 @@
         </div>
     </div>
 
-    <div class="rounded-2xl border border-stone-200 bg-white p-5">
+    <div class="glass-card p-5">
         <dl class="space-y-2 text-sm">
             <div class="flex justify-between"><dt class="text-stone-600">{{ __('Subtotal') }}</dt><dd>{{ Money::format($quote->subtotal) }}</dd></div>
             @foreach ($quote->discounts as $d)

@@ -1,4 +1,4 @@
-<section class="rounded-md bg-white p-5 shadow-[0_2px_4px_rgba(0,0,0,.08)] sm:p-6" aria-labelledby="questions-heading">
+<section class="glass-card p-5 sm:p-6" aria-labelledby="questions-heading">
     <div class="grid gap-8 lg:grid-cols-[1fr_2fr]">
         <div>
             <h2 id="questions-heading" class="relative inline-block pb-2 text-[20px] font-bold text-[#232930] after:absolute after:bottom-0 after:left-0 after:h-[3px] after:w-[60px] after:bg-accent">{{ __('Ask a question') }}</h2>

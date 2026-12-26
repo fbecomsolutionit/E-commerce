@@ -6,7 +6,7 @@
 <div class="mt-6">
     @if ($stage === 'form')
         <p class="text-stone-600">{{ __('Enter your order number and the mobile number you ordered with.') }}</p>
-        <form wire:submit="find" class="mt-5 grid gap-4 rounded-2xl border border-stone-200 p-4 sm:grid-cols-2 sm:p-6">
+        <form wire:submit="find" class="mt-5 grid gap-4 glass-card p-4 sm:grid-cols-2 sm:p-6">
             <div>
                 <label for="tr-order" class="hs-label">{{ __('Order number') }}</label>
                 <input id="tr-order" type="text" wire:model="orderNumber" autocomplete="off" autocapitalize="characters" class="hs-input font-mono uppercase" placeholder="HS-XXXXXXXX">
@@ -22,7 +22,7 @@
             </div>
         </form>
     @elseif ($stage === 'otp')
-        <form wire:submit="verify" class="mt-5 space-y-4 rounded-2xl border border-stone-200 p-4 sm:p-6">
+        <form wire:submit="verify" class="mt-5 space-y-4 glass-card p-4 sm:p-6">
             <p class="text-stone-700">{{ __('We sent a 6-digit code to your mobile. Enter it to see your order.') }}</p>
             @if ($demoCode)<p class="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{{ __('Demo mode — no SMS is sent. Your code is') }} <strong>{{ $demoCode }}</strong></p>@endif
             <div>
@@ -48,7 +48,7 @@
             $shipment = $order->shipments->first();
         @endphp
         <div class="space-y-5">
-            <div class="rounded-2xl border border-stone-200 p-4 sm:p-6">
+            <div class="glass-card p-4 sm:p-6">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
                     <p class="font-mono text-lg font-bold text-stone-900">{{ $order->order_number }}</p>
                     <p class="text-sm text-stone-500">{{ __('Placed :date', ['date' => $order->placed_at->translatedFormat('j M Y, g:i a')]) }}</p>
@@ -76,7 +76,7 @@
                 @endif
             </div>
 
-            <div class="rounded-2xl border border-stone-200 p-4 sm:p-6">
+            <div class="glass-card p-4 sm:p-6">
                 <h2 class="font-semibold text-stone-900">{{ __('Items') }}</h2>
                 <ul class="mt-3 divide-y divide-stone-100 text-sm">
                     @foreach ($order->items as $item)
@@ -96,7 +96,7 @@
             </div>
 
             @if ($order->history->isNotEmpty())
-                <div class="rounded-2xl border border-stone-200 p-4 sm:p-6">
+                <div class="glass-card p-4 sm:p-6">
                     <h2 class="font-semibold text-stone-900">{{ __('History') }}</h2>
                     <ol class="mt-3 space-y-2 text-sm">
                         @foreach ($order->history as $h)

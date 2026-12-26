@@ -4,7 +4,7 @@
         <h2 id="say-heading" class="sr-only">{{ __('What our customers say') }}</h2>
         <x-carousel :label="__('What our customers say')">
             @foreach ($testimonials as $review)
-                <figure class="flex w-full shrink-0 snap-start flex-col rounded-xl border border-stone-200 bg-white p-6 sm:w-[calc((100%-16px)/2)] lg:w-[calc((100%-40px)/3)]">
+                <figure class="glass-card flex w-full shrink-0 snap-start flex-col p-6 sm:w-[calc((100%-16px)/2)] lg:w-[calc((100%-40px)/3)]">
                     <blockquote class="line-clamp-4 text-[15px] leading-relaxed text-[#555]">{{ $review->body }}</blockquote>
                     <x-stars :rating="$review->rating" size="size-5" class="mt-4" />
                     <figcaption class="mt-4 flex items-center gap-3">

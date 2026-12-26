@@ -8,7 +8,7 @@
             @if ($h = $section->get('heading'))<h2 class="text-xl font-bold sm:text-2xl {{ ($dark ?? false) ? "" : "text-accent-700" }}">{{ $h }}</h2>@endif
             <div class="mt-4 flex justify-center gap-3" role="timer">
                 @foreach (['d' => __('Days'), 'h' => __('Hours'), 'm' => __('Minutes'), 's' => __('Seconds')] as $k => $label)
-                    <div class="w-18 rounded-xl bg-white p-3 text-stone-900 shadow-sm"><p class="text-2xl font-bold tabular-nums" x-text="String({{ $k }}).padStart(2, '0')">00</p><p class="text-xs text-stone-500">{{ $label }}</p></div>
+                    <div class="glass-card w-16 p-2.5 text-stone-900 sm:w-18 sm:p-3"><p class="text-2xl font-bold tabular-nums" x-text="String({{ $k }}).padStart(2, '0')">00</p><p class="text-xs text-stone-500">{{ $label }}</p></div>
                 @endforeach
             </div>
         </div>

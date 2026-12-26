@@ -7,7 +7,7 @@
     $save = $product->compare_at_price > $product->price ? $product->compare_at_price - $product->price : 0;
     $isBest = $product->sold_count >= \App\Http\Controllers\Storefront\CategoryController::BEST_SELLING_FROM;
 @endphp
-<article {{ $attributes->merge(['class' => 'hs-pcard relative flex flex-col overflow-hidden rounded-[8px] bg-white md:flex-row md:items-center']) }}>
+<article {{ $attributes->merge(['class' => 'hs-pcard glass-card relative flex flex-col overflow-hidden md:flex-row md:items-center']) }}>
     @if ($isBest)
         <span class="absolute top-0 right-0 z-10 inline-flex h-[23px] items-center gap-1 rounded-[2px_8px] bg-[#ff3f33] px-2 text-[12px] font-semibold text-white md:font-bold">
             <x-icon name="fire" class="size-3.5" /> {{ __('Best Selling') }}

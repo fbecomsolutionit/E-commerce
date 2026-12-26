@@ -1,11 +1,11 @@
 @php
     use App\Domain\Support\Money;
     // Phones get tighter boxes and smaller titles.
-    $card = 'rounded-2xl bg-white p-3 shadow-[0_1px_1px_rgba(0,0,0,.1)] md:p-4 lg:p-6';
+    $card = 'glass-card p-3 md:p-4 lg:p-6';
     $title = 'mb-4 border-l-[3px] border-accent pl-2.5 text-[14px] leading-tight font-semibold text-[#232930] md:mb-5 md:text-[16px]';
     $field = 'h-12 w-full rounded-md border border-stone-300 bg-white px-3.5 text-[15px] text-[#232930] placeholder:text-[#888] focus:border-accent focus:outline-none';
 @endphp
-<div class="bg-[#f4f4f4] pb-24 md:pb-14"
+<div class="pb-24 md:pb-14"
      x-data x-on:checkout-invalid.window="setTimeout(() => {
         const err = $el.querySelector('.hs-error, [role=alert]');
         if (!err) return;
@@ -15,7 +15,7 @@
         (field || err).scrollIntoView({ behavior: 'smooth', block: 'center' });
         field?.focus({ preventScroll: true });
      }, 60)">
-    <div class="border-t border-stone-100 bg-white py-2.5 text-center md:py-6">
+    <div class="py-2.5 text-center md:py-6">
         <h1 class="text-[20px] leading-6 font-bold text-[#232930] md:mb-2 md:text-[24px] md:leading-7">{{ __('Checkout') }}</h1>
         <p class="hidden text-[14px] md:block"><a href="{{ route('home') }}" class="font-semibold text-[#444] hover:text-accent">{{ __('Home') }}</a> <span class="text-[#888]">›</span> <span class="text-accent">{{ __('Checkout') }}</span></p>
     </div>
@@ -177,7 +177,7 @@
                 </section>
 
                 {{-- Coupon --}}
-                <section x-data="{ open: true }" class="rounded-2xl bg-white shadow-[0_1px_1px_rgba(0,0,0,.1)]">
+                <section x-data="{ open: true }" class="glass-card">
                     <button type="button" x-on:click="open = !open" class="flex w-full items-center justify-between border-b border-stone-100 px-3 py-3 text-left text-[14px] font-medium md:px-4 md:py-4 md:text-[16px] text-[#232930]">
                         {{ __('Have any coupon or gift voucher?') }}
                         <x-icon name="chevron-up" class="size-4 text-accent transition" x-bind:class="open ? '' : 'rotate-180'" />

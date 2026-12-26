@@ -85,18 +85,18 @@
                     </div>
                 </section>
                 @if ($active > 0)
-                    <a href="{{ url()->current() }}{{ ! empty($offers) ? '?offers=1' : '' }}" class="block rounded-md bg-white px-3.5 py-3 text-center text-[13px] font-semibold text-accent shadow-[0_1px_4px_rgba(0,0,0,.05)]">{{ __('Clear filters') }} ({{ $active }})</a>
+                    <a href="{{ url()->current() }}{{ ! empty($offers) ? '?offers=1' : '' }}" class="glass-card block px-3.5 py-3 text-center text-[13px] font-semibold text-accent">{{ __('Clear filters') }} ({{ $active }})</a>
                 @endif
                 <noscript><button type="submit" class="w-full rounded-md bg-accent py-2 text-white">{{ __('Apply') }}</button></noscript>
             </aside>
 
             {{-- Sort bar + grid --}}
             <div class="min-w-0">
-                <div class="flex items-center justify-between gap-2 rounded-md bg-white px-2.5 py-2.5 shadow-[0_1px_4px_rgba(0,0,0,.05)] sm:gap-3 sm:px-3 sm:py-3">
+                <div class="glass-card flex items-center justify-between gap-2 px-2.5 py-2.5 sm:gap-3 sm:px-3 sm:py-3">
                     <div class="flex items-center gap-2.5">
                         <button type="button" x-on:click="filters = true" class="inline-flex h-10 items-center gap-1.5 rounded-[4px] border border-stone-200 px-3 text-[13px] text-[#444] lg:hidden"><x-icon name="more" class="size-4" />{{ __('Filters') }}@if ($active) ({{ $active }})@endif</button>
                         <label for="sort" class="hidden text-[14px] font-semibold text-[#232930] sm:inline">{{ __('Sort By') }} :</label>
-                        <select id="sort" name="sort" onchange="this.form.submit()" class="h-10 max-w-[150px] rounded-[4px] border sm:max-w-none border-stone-200 bg-white pr-8 pl-2.5 text-[13px] text-[#444] focus:border-accent focus:outline-none">
+                        <select id="sort" name="sort" onchange="this.form.submit()" class="h-10 max-w-[170px] rounded-[4px] border sm:max-w-none border-stone-200 bg-white pr-8 pl-2.5 text-[13px] text-[#444] focus:border-accent focus:outline-none">
                             @foreach ($sorts as $key => $label)<option value="{{ $key }}" @selected($sort === $key)>{{ $label }}</option>@endforeach
                         </select>
                     </div>

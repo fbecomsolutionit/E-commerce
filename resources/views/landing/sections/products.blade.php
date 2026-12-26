@@ -10,7 +10,7 @@
                 $regular = $lp->variant->price ?? $lp->product->price;
                 $price = $lp->offer_price ?? $regular;
             @endphp
-            <div @class(['overflow-hidden rounded-2xl border border-stone-200 bg-white', 'sm:flex' => $list])>
+            <div @class(['glass-card overflow-hidden', 'sm:flex' => $list])>
                 @if ($lp->product->primaryImage)<img src="{{ $lp->product->primaryImage->url('card') }}" alt="{{ $lp->product->name }}" width="480" height="480" loading="lazy" @class(['aspect-square w-full object-cover', 'sm:w-64 sm:shrink-0' => $list])>@endif
                 <div class="p-4 {{ $list ? 'sm:self-center sm:p-6' : '' }}">
                     @if ($lp->label)<p class="mb-1 text-xs font-bold tracking-wide text-accent-700 uppercase">{{ $lp->label }}</p>@endif

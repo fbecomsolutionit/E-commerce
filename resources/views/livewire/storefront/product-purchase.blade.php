@@ -55,7 +55,7 @@
     @endforeach
 
     @if (! $waitlist)
-    <div class="mt-5 flex items-center gap-10">
+    <div class="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 sm:gap-x-10">
         <span class="text-[14px] font-medium text-[#232930] sm:font-normal sm:text-[#646464]">{{ __('Quantity') }}:</span>
         <div class="flex h-10 w-[140px] sm:h-11 items-center justify-between rounded-[4px] border border-[#ccc] px-2">
             <button type="button" wire:click="decrement" class="grid size-6 place-items-center rounded-full bg-[#f4f4f4] sm:size-7 text-[#646464] disabled:opacity-40" aria-label="{{ __('Decrease quantity') }}" @disabled($quantity <= 1)><x-icon name="minus" class="size-3.5" /></button>

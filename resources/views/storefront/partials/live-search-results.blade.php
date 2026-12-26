@@ -1,6 +1,6 @@
 {{-- Live search dropdown (inside an x-data="hsLiveSearch()" form). --}}
 <div x-cloak x-show="open && q.trim().length >= 2" x-transition.opacity
-     class="absolute inset-x-0 top-full z-50 mt-1 max-h-[70vh] overflow-y-auto rounded-md border border-stone-200 bg-white text-left shadow-[0_8px_24px_rgba(0,0,0,.15)]"
+     class="glass absolute inset-x-0 top-full z-50 mt-1 max-h-[70vh] overflow-y-auto rounded-2xl text-left"
      role="listbox" aria-label="{{ __('Search results') }}">
     <template x-for="(item, i) in items" :key="item.url">
         <a :href="item.url" role="option" :aria-selected="active === i" x-on:mouseenter="active = i"

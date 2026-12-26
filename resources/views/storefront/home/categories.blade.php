@@ -6,7 +6,7 @@
         <x-carousel :arrows="true" :dots="false" :autoplay="3000" step="item" gap="gap-4 sm:gap-6 lg:gap-[46px]" class="mt-[15px] px-0.5 lg:mt-[33px] lg:px-0" :label="$title">
             @foreach ($categories as $category)
                 <a href="{{ route('categories.show', $category) }}" class="group w-[calc((100%-32px)/3)] shrink-0 snap-start text-center sm:w-[calc((100%-5*24px)/6)] lg:w-[calc((100%-7*46px)/8)]">
-                    <span class="mx-auto grid aspect-square w-full max-w-[142px] place-items-center overflow-hidden rounded-[20px] bg-white p-2 transition group-hover:shadow-md sm:p-4">
+                    <span class="glass-card mx-auto grid aspect-square w-full max-w-[142px] place-items-center overflow-hidden p-2 transition group-hover:shadow-md sm:p-4">
                         @if ($category->image_path)
                             <img src="{{ $category->imageUrl() }}" alt="" width="110" height="110" loading="lazy" class="size-full object-contain">
                         @else

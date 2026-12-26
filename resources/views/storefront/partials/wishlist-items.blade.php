@@ -1,5 +1,5 @@
 @if ($products->isEmpty())
-    <p class="rounded-md bg-white p-10 text-center text-[#646464]">{{ __('Your wishlist is empty.') }} <a href="{{ route('shop') }}" class="font-semibold text-accent">{{ __('Start shopping') }}</a></p>
+    <p class="glass-card p-10 text-center text-[#646464]">{{ __('Your wishlist is empty.') }} <a href="{{ route('shop') }}" class="font-semibold text-accent">{{ __('Start shopping') }}</a></p>
 @else
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 lg:gap-5">
         @foreach ($products as $product)

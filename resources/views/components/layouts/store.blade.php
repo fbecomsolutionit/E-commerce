@@ -169,7 +169,7 @@
                 <button type="button" class="flex flex-col items-center gap-1 text-[14px] text-[#232930] hover:text-accent" x-on:click="open = !open" :aria-expanded="open">
                     <x-icon name="more" class="size-6" />{{ __('More') }}
                 </button>
-                <div x-cloak x-show="open" x-transition.origin.top.right class="absolute top-full right-0 z-50 mt-3 w-60 rounded-md border border-stone-200 bg-white py-2 text-sm shadow-lg">
+                <div x-cloak x-show="open" x-transition.origin.top.right class="absolute top-full right-0 z-50 mt-3 w-60 rounded-2xl glass py-2 text-sm">
                     @if ($phone)<a href="tel:{{ $phone }}" class="flex items-center gap-2 px-4 py-2 font-semibold text-[#232930] hover:bg-stone-50 hover:text-accent"><x-icon name="phone" class="size-4" />{{ __('Hotline') }}: {{ $phone }}</a>@endif
                     @if ($waNumber)<a href="https://wa.me/{{ $waNumber }}" target="_blank" rel="noopener" class="flex items-center gap-2 px-4 py-2 text-[#232930] hover:bg-stone-50 hover:text-accent"><x-icon name="chat" class="size-4" />WhatsApp</a>@endif
                     <a href="{{ route('orders.track') }}" class="block px-4 py-2 text-[#232930] hover:bg-stone-50 hover:text-accent">{{ __('Track Order') }}</a>
@@ -185,7 +185,7 @@
     {{-- Mobile search (opened from the bottom bar): a panel drops from the top, the page behind is dimmed. --}}
     <div x-cloak x-show="search" class="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-labelledby="search-title" x-on:keydown.escape.window="search = false">
         <div class="absolute inset-0 bg-black/50" x-on:click="search = false" x-show="search" x-transition:enter="transition-opacity duration-300" x-transition:enter-start="opacity-0" x-transition:leave="transition-opacity duration-300" x-transition:leave-end="opacity-0"></div>
-        <div class="absolute inset-x-0 top-0 bg-white shadow-[0_4px_8px_rgba(0,0,0,.2)]" x-show="search" x-transition:enter="transition-transform duration-300" x-transition:enter-start="-translate-y-full" x-transition:leave="transition-transform duration-300" x-transition:leave-end="-translate-y-full">
+        <div class="absolute inset-x-0 top-0 glass shadow-[0_4px_8px_rgba(0,0,0,.2)]" x-show="search" x-transition:enter="transition-transform duration-300" x-transition:enter-start="-translate-y-full" x-transition:leave="transition-transform duration-300" x-transition:leave-end="-translate-y-full">
             <div class="flex h-[37px] items-center justify-between border-b border-[#ddd] px-4">
                 <p id="search-title" class="text-[14px] font-bold text-[#232930]">{{ __('Search Products') }}</p>
                 <button type="button" x-on:click="search = false" class="grid size-7 place-items-center rounded-full bg-[#ff1818]/[.07] text-[#ff1818]" aria-label="{{ __('Close') }}">
@@ -215,7 +215,7 @@
                         {{ $nav->name }}@if ($kids)<svg viewBox="0 0 10 6" class="mt-px h-[6px] w-[10px]" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 1 4 4 4-4"/></svg>@endif
                     </a>
                     @if ($kids)
-                        <ul class="invisible absolute top-full left-0 z-40 w-56 rounded-b-md border border-stone-200 bg-white py-2 text-[#232930] opacity-0 shadow-lg transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+                        <ul class="invisible absolute top-full left-0 z-40 w-56 rounded-b-2xl glass py-2 text-[#232930] opacity-0 transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
                             @foreach ($kids as $kid)
                                 <li><a href="{{ route('categories.show', $kid['slug']) }}" class="block px-4 py-2 hover:bg-stone-50 hover:text-accent">{{ $kid['name'] }}</a></li>
                             @endforeach
@@ -237,7 +237,7 @@
                 <span class="absolute top-0 left-[14px] h-[30px] w-[2px] bg-[#ccc]"></span>
             </span>
         </button>
-        <div class="absolute inset-y-0 left-0 w-[296px] max-w-[calc(100%-44px)] overflow-y-auto bg-white px-[15px] pt-5 pb-20"
+        <div class="absolute inset-y-0 left-0 w-[296px] max-w-[calc(100%-44px)] overflow-y-auto glass px-[15px] pt-5 pb-20"
              x-show="drawer" x-transition:enter="transition-transform duration-400" x-transition:enter-start="-translate-x-full" x-transition:leave="transition-transform duration-400" x-transition:leave-end="-translate-x-full">
             {{-- Greeting card --}}
             @php $signedIn = auth('customer')->check(); @endphp
@@ -425,7 +425,7 @@
 @if ($bottomBar)
     {{ $bottomBar }}
 @else
-    <nav data-kb-hide class="fixed inset-x-0 bottom-0 z-30 bg-accent pb-[env(safe-area-inset-bottom)] text-white lg:hidden" aria-label="{{ __('Quick links') }}">
+    <nav data-kb-hide class="glass-nav fixed inset-x-0 bottom-0 z-30 pb-[env(safe-area-inset-bottom)] text-[#232930] lg:hidden" aria-label="{{ __('Quick links') }}">
         <ul @class(['grid text-[10px] font-medium tracking-wide uppercase', 'grid-cols-5' => $showSearch, 'grid-cols-4' => ! $showSearch])>
             <li><a href="{{ route('home') }}" class="flex flex-col items-center gap-0.5 pt-2 pb-1.5"><x-icon name="home" class="size-[22px]" />{{ __('Home') }}</a></li>
             <li><button type="button" x-data x-on:click="$dispatch('open-drawer')" class="flex w-full flex-col items-center gap-0.5 pt-2 pb-1.5 uppercase"><x-icon name="grid" class="size-[22px]" />{{ __('Menu') }}</button></li>

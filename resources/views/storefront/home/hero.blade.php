@@ -35,7 +35,7 @@
     </section>
 @else
     <section class="mx-auto max-w-[1512px] px-4 pt-5">
-        <div class="grid items-center gap-8 rounded-md bg-white px-6 py-10 sm:px-10 lg:grid-cols-2 lg:py-14">
+        <div class="glass-card grid items-center gap-8 px-6 py-10 sm:px-10 lg:grid-cols-2 lg:py-14">
             <div class="hs-hero-text">
                 <p class="text-3xl leading-tight font-bold text-[#232930] sm:text-4xl">{{ settings('storefront.hero_title') ?: settings('business.name') }}</p>
                 <p class="mt-4 max-w-lg text-base text-[#646464] sm:text-lg">{{ settings('storefront.hero_subtitle') }}</p>
