@@ -50,7 +50,7 @@ class KeywordAssistant
 
         $lower = mb_strtolower($message);
         if ($this->containsAny($lower, ['আসসালামু', 'সালাম', 'আসসালাম', 'hello', 'hi', 'hey', 'হ্যালো', 'নমস্কার'])) {
-            return $this->result($this->greetingReply(), [], null, 'idle');
+            return $this->result($this->greetingReply($conversation->customer_name), [], null, 'idle');
         }
         if ($this->containsAny($lower, ['ডেলিভারি', 'delivery', 'চার্জ', 'কুরিয়ার', 'পাঠাতে'])) {
             return $this->startCollecting($conversation, 'quote', 'কোন পণ্যের ডেলিভারি চার্জ জানতে চান? পণ্যের নাম লিখুন।', $channel);
@@ -210,6 +210,22 @@ class KeywordAssistant
             $this->setState($conversation, 'collecting', $data);
             return $this->result('কোন জেলায় পাঠাবো? জেলার নাম লিখুন।', [], null, 'collecting');
         }
+        // Name/phone already given (website pre-chat form or an earlier
+        // order): do not ask again — jump to the next missing step.
+        if (filled($conversation->customer_name)) {
+            $data['name'] = $conversation->customer_name;
+            if (filled($conversation->customer_phone)) {
+                $data['phone'] = $conversation->customer_phone;
+                $data['step'] = 'address';
+                $this->setState($conversation, 'collecting', $data);
+
+                return $this->result('ঠিক আছে, '.$qty.'টা, '.$data['name'].'। আপনার সম্পূর্ণ ঠিকানা লিখুন (বাসা/রোড, এলাকা)।', [], null, 'collecting');
+            }
+            $data['step'] = 'phone';
+            $this->setState($conversation, 'collecting', $data);
+
+            return $this->result('ঠিক আছে, '.$qty.'টা, '.$data['name'].'। আপনার মোবাইল নম্বরটি দিন (যেমন: 01712345678)।', [], null, 'collecting');
+        }
         $data['step'] = 'name';
         $this->setState($conversation, 'collecting', $data);
 
@@ -219,6 +235,13 @@ class KeywordAssistant
     /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function stepName(ChatbotConversation $conversation, string $message, array $data, string $channel): array
     {
+        if (filled($conversation->customer_name)) {
+            $data['name'] = $conversation->customer_name;
+            $data['step'] = 'phone';
+            $this->setState($conversation, 'collecting', $data);
+
+            return $this->result('ধন্যবাদ, '.$data['name'].'। আপনার মোবাইল নম্বরটি দিন (যেমন: 01712345678)।', [], null, 'collecting');
+        }
         if (mb_strlen(trim($message)) < 2) {
             return $this->result('আপনার নামটি লিখুন।', [], null, 'collecting');
         }
@@ -233,6 +256,13 @@ class KeywordAssistant
     /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function stepPhone(ChatbotConversation $conversation, string $message, array $data, string $channel): array
     {
+        if (filled($conversation->customer_phone)) {
+            $data['phone'] = $conversation->customer_phone;
+            $data['step'] = 'address';
+            $this->setState($conversation, 'collecting', $data);
+
+            return $this->result('আপনার সম্পূর্ণ ঠিকানা লিখুন (বাসা/রোড, এলাকা)।', [], null, 'collecting');
+        }
         $found = Phone::extractAll($message);
         $phone = $found !== [] ? Phone::normalize($found[0]) : null;
         if (! $phone) {
@@ -500,11 +530,12 @@ class KeywordAssistant
         return ['reply' => $reply, 'products' => $products, 'order' => $order, 'state' => $state];
     }
 
-    private function greetingReply(): string
+    private function greetingReply(?string $name = null): string
     {
         $shop = (string) settings('business.name', config('app.name'));
+        $who = $name ? 'আসসালামু আলাইকুম, '.$name.'! ' : 'আসসালামু আলাইকুম! ';
 
-        return 'আসসালামু আলাইকুম! '.$shop.'-এ স্বাগতম। কী খুঁজছেন বলুন — পণ্যের নাম লিখুন, অথবা “অর্ডার করতে চাই” লিখুন।';
+        return $who.$shop.'-এ স্বাগতম। কী খুঁজছেন বলুন — পণ্যের নাম লিখুন, অথবা “অর্ডার করতে চাই” লিখুন।';
     }
 
     private function paymentReply(): string

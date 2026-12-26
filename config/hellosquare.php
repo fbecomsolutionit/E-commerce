@@ -191,6 +191,30 @@ return [
         'monthly_limit' => env('HELLOSQUARE_CHATBOT_MONTHLY_LIMIT', 1000),
     ],
 
+    // Social channels (Admin → Settings → Social media): ONLY Facebook and
+    // WhatsApp. The AI brain is the same chatbot above — social replies use
+    // its Groq key and knowledge; the toggles here switch each channel's
+    // AI replies on/off. Tokens are stored encrypted in the database, never
+    // in .env; only the Meta App ID/Secret may come from .env.
+    'social' => [
+        'meta_app_id' => env('META_APP_ID'),
+        'meta_app_secret' => env('META_APP_SECRET'),
+        'webhook_verify_token' => env('SOCIAL_WEBHOOK_VERIFY_TOKEN'),
+        'facebook_page_id' => '',
+        'facebook_page_name' => '',
+        'facebook_page_token' => '',
+        'facebook_connected_at' => null,
+        'facebook_comments_ai' => true,
+        'facebook_messenger_ai' => true,
+        'whatsapp_phone_number_id' => '',
+        'whatsapp_display_number' => '',
+        'whatsapp_token' => '',
+        'whatsapp_connected_at' => null,
+        'whatsapp_ai' => true,
+        'greeting' => '',
+        'spam_words' => 'ফ্রি টাকা,টাকা জিতুন,free money,click here,earn money,bit.ly,t.me,wa.me',
+    ],
+
     // Values from .env that override settings saved in the admin panel.
     // Format: 'group.key' => env('ENV_VAR'). Integrations add their keys here.
     'overrides' => [
@@ -242,6 +266,8 @@ return [
         'chatbot.tts_url' => env('HELLOSQUARE_CHATBOT_TTS_URL'),
         'chatbot.tts_api_key' => env('HELLOSQUARE_CHATBOT_TTS_API_KEY'),
         'chatbot.tts_voice' => env('HELLOSQUARE_CHATBOT_TTS_VOICE'),
+        'social.meta_app_id' => env('META_APP_ID'),
+        'social.meta_app_secret' => env('META_APP_SECRET'),
     ],
 
     // Data retention (days). Personal data in incomplete checkouts is deleted

@@ -7,8 +7,10 @@
 */
 
 use App\Http\Controllers\Webhooks\CourierWebhookController;
+use App\Http\Controllers\Webhooks\FacebookWebhookController;
 use App\Http\Controllers\Webhooks\OrderSyncWebhookController;
 use App\Http\Controllers\Webhooks\PaymentCallbackController;
+use App\Http\Controllers\Webhooks\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/couriers/{courier}/{token}', CourierWebhookController::class)
@@ -25,6 +27,15 @@ Route::post('/payments/{gateway}/ipn', [PaymentCallbackController::class, 'ipn']
     ->where('gateway', '[a-z]+')
     ->middleware('throttle:120,1')
     ->name('webhooks.payment.ipn');
+
+// Social channels (Facebook Page + WhatsApp). GET is Meta's verification
+// handshake; POST is the event. Both verify the caller themselves.
+Route::match(['get', 'post'], '/facebook', FacebookWebhookController::class)
+    ->middleware('throttle:240,1')
+    ->name('webhooks.facebook');
+Route::match(['get', 'post'], '/whatsapp', WhatsAppWebhookController::class)
+    ->middleware('throttle:240,1')
+    ->name('webhooks.whatsapp');
 
 // Order management system (EcomDrive) status updates. Signed with the shop's own secret.
 Route::post('/order-sync/{provider}', OrderSyncWebhookController::class)

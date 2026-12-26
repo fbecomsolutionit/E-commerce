@@ -21,6 +21,7 @@ class TelegramBot
         'payment_received' => 'Online payment received',
         'order_cancelled' => 'Order cancelled',
         'order_returned' => 'Order returned / delivery failed',
+        'human_handover' => 'Customer asked for a human',
     ];
 
     public function __construct(private SettingsRepository $settings) {}

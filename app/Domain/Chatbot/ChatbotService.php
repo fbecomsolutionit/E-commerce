@@ -4,6 +4,7 @@ namespace App\Domain\Chatbot;
 
 use App\Domain\Agents\AgentShop;
 use App\Domain\Chatbot\Models\ChatbotConversation;
+use App\Domain\Messaging\Jobs\SendHandoverAlert;
 use App\Domain\Support\Phone;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
@@ -93,11 +94,12 @@ class ChatbotService
         return $name !== '' ? $name : (string) settings('business.name', config('app.name')).' সহকারী';
     }
 
-    public function greeting(): string
+    public function greeting(?string $name = null): string
     {
         $greeting = trim((string) settings('chatbot.greeting', ''));
+        $who = $name ? 'আসসালামু আলাইকুম, '.$name.'! আমি ' : 'আসসালামু আলাইকুম! আমি ';
 
-        return $greeting !== '' ? $greeting : 'আসসালামু আলাইকুম! আমি '.$this->agentName().'। কী খুঁজছেন বলুন — পণ্য খুঁজে দেব, আর অর্ডারও করে দেব।';
+        return $greeting !== '' ? $greeting : $who.$this->agentName().'। কী খুঁজছেন বলুন — পণ্য খুঁজে দেব, আর অর্ডারও করে দেব।';
     }
 
     /** @return array{provider: string, voice: string, rate: float, pitch: float} */
@@ -136,10 +138,14 @@ class ChatbotService
     /**
      * @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string, limited: bool}
      */
-    public function reply(string $sessionId, string $message, Request $request, string $channel = 'text'): array
+    public function reply(string $sessionId, string $message, Request $request, string $channel = 'text', bool $serverSide = false): array
     {
         $message = Str::limit(trim(preg_replace('/\s+/u', ' ', strip_tags($message)) ?? ''), self::MAX_MESSAGE, '');
-        if (! $this->enabled() || ($channel === 'voice' ? ! $this->voiceEnabled() : ! $this->textEnabled())) {
+        // Server-side calls (Facebook/WhatsApp webhooks) skip the website
+        // widget's master/text toggles and the per-IP rate limits — the
+        // caller already checked the per-channel AI toggle, Meta rate-limits
+        // the webhook itself, and all social customers share Meta's IPs.
+        if (! $serverSide && (! $this->enabled() || ($channel === 'voice' ? ! $this->voiceEnabled() : ! $this->textEnabled()))) {
             return ['reply' => 'দুঃখিত, চ্যাটবটটি এখন বন্ধ আছে। দোকানে ফোন করুন।', 'products' => [], 'order' => null, 'state' => 'idle', 'limited' => true];
         }
         if ($message === '') {
@@ -147,6 +153,23 @@ class ChatbotService
         }
 
         $conversation = $this->conversation($sessionId, $channel);
+
+        // A customer asking for a human always wins — even mid-order, even
+        // when the AI is already paused. Only the first ask in a thread
+        // sends the staff alert; repeats just get the holding reply.
+        if (self::isHandoverRequest($message)) {
+            $conversation->messages()->create(['role' => 'user', 'content' => $message]);
+
+            return $this->handover($conversation);
+        }
+
+        // AI paused for this thread (staff took over): keep the message for
+        // the inbox, answer nothing new, and never call the LLM.
+        if ($conversation->ai_paused) {
+            $conversation->messages()->create(['role' => 'user', 'content' => $message]);
+
+            return ['reply' => 'আপনার মেসেজটি পৌঁছে গেছে। আমাদের প্রতিনিধি শীঘ্রই উত্তর দেবেন।', 'products' => [], 'order' => null, 'state' => 'idle', 'limited' => false];
+        }
 
         // Order collection and the SMS-code wait are deterministic — the
         // keyword flow owns those turns even when the LLM is on. They are
@@ -160,22 +183,35 @@ class ChatbotService
         }
 
         // Same burst guard as the shopping assistant (per internet connection).
-        $ipKey = 'chatbot:'.(string) $request->ip();
-        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($ipKey, 8)) {
-            return ['reply' => 'একটু ধীরে — এক মিনিট পরে আবার লিখুন।', 'products' => [], 'order' => null, 'state' => 'idle', 'limited' => true];
-        }
-        \Illuminate\Support\Facades\RateLimiter::hit($ipKey, 60);
-        $daily = (int) settings('chatbot.daily_limit_per_customer', 20);
-        if ($daily > 0 && \Illuminate\Support\Facades\RateLimiter::tooManyAttempts('chatbot-day:'.(string) $request->ip(), $daily)) {
-            return ['reply' => 'আজ অনেক কথা হয়েছে। আগামীকাল আবার লিখুন, অথবা দোকানে ফোন করুন।', 'products' => [], 'order' => null, 'state' => 'idle', 'limited' => true];
-        }
-        if ($daily > 0) {
-            \Illuminate\Support\Facades\RateLimiter::hit('chatbot-day:'.(string) $request->ip(), 86400);
+        // Server-side (webhook) calls skip it: Meta's servers share one IP
+        // for every social customer, so an IP bucket would throttle them all.
+        if (! $serverSide) {
+            $ipKey = 'chatbot:'.(string) $request->ip();
+            if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($ipKey, 8)) {
+                return ['reply' => 'একটু ধীরে — এক মিনিট পরে আবার লিখুন।', 'products' => [], 'order' => null, 'state' => 'idle', 'limited' => true];
+            }
+            \Illuminate\Support\Facades\RateLimiter::hit($ipKey, 60);
+            $daily = (int) settings('chatbot.daily_limit_per_customer', 20);
+            if ($daily > 0 && \Illuminate\Support\Facades\RateLimiter::tooManyAttempts('chatbot-day:'.(string) $request->ip(), $daily)) {
+                return ['reply' => 'আজ অনেক কথা হয়েছে। আগামীকাল আবার লিখুন, অথবা দোকানে ফোন করুন।', 'products' => [], 'order' => null, 'state' => 'idle', 'limited' => true];
+            }
+            if ($daily > 0) {
+                \Illuminate\Support\Facades\RateLimiter::hit('chatbot-day:'.(string) $request->ip(), 86400);
+            }
         }
 
         // Saved only after the limit checks, so a blocked message leaves no
         // dangling user turn in the transcript.
         $conversation->messages()->create(['role' => 'user', 'content' => $message]);
+
+        // Order-status questions are answered from the database, not the LLM
+        // — deterministic, and the same check the track-order page does.
+        if ($statusReply = OrderStatusLookup::tryAnswer($message, $conversation)) {
+            $result = ['reply' => $statusReply, 'products' => [], 'order' => null, 'state' => $conversation->fresh()->state ?? 'idle'];
+            $this->saveAssistantMessage($conversation, $result);
+
+            return $result + ['limited' => false];
+        }
 
         $result = $this->llmConfigured() && ! $this->overMonthlyLimit()
             ? $this->askLlm($conversation, $message, $request, $channel)
@@ -288,7 +324,7 @@ class ChatbotService
             ->map(fn ($m) => ['role' => $m->role, 'content' => Str::limit($m->content, 500)])->all();
 
         $messages = array_merge(
-            [['role' => 'system', 'content' => $this->systemPrompt()]],
+            [['role' => 'system', 'content' => $this->systemPrompt($conversation)]],
             $history,
         );
         $products = [];
@@ -346,10 +382,20 @@ class ChatbotService
         return null;
     }
 
-    private function systemPrompt(): string
+    private function systemPrompt(ChatbotConversation $conversation): string
     {
         $shop = (string) settings('business.name', config('app.name'));
         $tone = (string) settings('chatbot.tone', 'warm');
+
+        // The customer already gave their name/phone (website pre-chat form
+        // or an earlier order): use them, never ask again.
+        $known = '';
+        if ($conversation->customer_name) {
+            $known .= "\nThe customer's name is {$conversation->customer_name} — address them by name.";
+        }
+        if ($conversation->customer_phone) {
+            $known .= "\nThe customer's phone is {$conversation->customer_phone} — use it for the order, do not ask for it again.";
+        }
 
         return 'You are '.$this->agentName().', the AI shopping assistant of the Bangladeshi online shop "'.$shop.'".'
             ."\nTone: {$tone} — warm, natural spoken Bangla, short sentences, like a helpful shopkeeper. Reply in the customer's language (Bangla by default; English if they write English)."
@@ -358,6 +404,7 @@ class ChatbotService
             ."\nTo order: collect the product, quantity, customer name, mobile number, full address and district, call delivery_quote for the same items and district, read back the total, and only then — after the customer confirms the total — call create_order. Cash on delivery only. If a product has options (variants), ask the customer which one and pass its variant_id — never order a variable product without one. If the tool says an SMS code was sent, ask the customer for the 6-digit code."
             ."\nWhen you suggest a product, the shop shows it as a clickable card with its photo, name, price and stock — mention the product by name and invite the customer to tap the card to open its page. Do not paste raw links."
             ."\nIf you do not know something, say so and offer the shop phone instead of guessing."
+            .$known
             ."\nShop facts:\n".$this->knowledge->forPrompt();
     }
 
@@ -624,6 +671,52 @@ class ChatbotService
         }
 
         return \App\Domain\Orders\Models\Order::query()->where('order_number', $orderNumber)->value('id');
+    }
+
+    // ---- human handover -----------------------------------------------------
+
+    /** Phrases that mean "I want a real person". Checked before any other handling. */
+    private const HANDOVER_PHRASES = [
+        'মানুষের সাথে কথা বলব', 'মানুষের সাথে কথা', 'মানুষের সাথে',
+        'মানুষ চাই', 'আসল মানুষ', 'প্রতিনিধি', 'কাস্টমার কেয়ার',
+        'customer care', 'human agent', 'real person', 'speak to a human',
+        'talk to a human', 'talk to someone', 'এজেন্টের সাথে', 'লোকের সাথে কথা',
+    ];
+
+    private static function isHandoverRequest(string $message): bool
+    {
+        $lower = mb_strtolower($message);
+        foreach (self::HANDOVER_PHRASES as $phrase) {
+            if (str_contains($lower, mb_strtolower($phrase))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Stop the AI for this thread, mark it "needs human", and tell the staff.
+     * The alert is sent only on the first ask in a thread — repeats do not
+     * spam the Telegram group. The reply still says clearly that this is the
+     * AI assistant handing over, never a human.
+     */
+    private function handover(ChatbotConversation $conversation): array
+    {
+        $wasAlready = (bool) $conversation->needs_human;
+        $conversation->update(['needs_human' => true, 'ai_paused' => true]);
+        $result = [
+            'reply' => 'ঠিক আছে — আমি AI সহকারী। এখন থেকে আমাদের একজন প্রতিনিধি আপনার সাথে কথা বলবেন, একটু অপেক্ষা করুন।',
+            'products' => [],
+            'order' => null,
+            'state' => 'idle',
+        ];
+        $this->saveAssistantMessage($conversation, $result);
+        if (! $wasAlready) {
+            SendHandoverAlert::dispatch($conversation->id)->afterCommit();
+        }
+
+        return $result + ['limited' => false];
     }
 
     /** @param  array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string}  $result */

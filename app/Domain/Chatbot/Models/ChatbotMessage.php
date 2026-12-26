@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** One turn of a chatbot chat. Products shown with a reply are kept with it. */
 class ChatbotMessage extends Model
 {
-    protected $fillable = ['conversation_id', 'role', 'content', 'products'];
+    protected $fillable = ['conversation_id', 'role', 'content', 'products', 'source'];
 
     protected function casts(): array
     {

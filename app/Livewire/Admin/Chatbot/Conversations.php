@@ -4,6 +4,7 @@ namespace App\Livewire\Admin\Chatbot;
 
 use App\Domain\Access\Permission as P;
 use App\Domain\Chatbot\Models\ChatbotConversation;
+use App\Domain\Social\SocialSender;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -12,9 +13,16 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * Read chatbot transcripts (text + voice) and see which chats produced an
- * order. Filter by channel, search by phone or name. Chats are stored
- * per browser session — there is no customer account to link them to.
+ * The inbox: every chat — website, voice, Facebook comments, Messenger,
+ * WhatsApp — latest first, with threads that need a human pinned at the top.
+ *
+ * Access: ManageCustomers (customers.manage) — SuperAdmin and any employee
+ * whose role grants it (Manager, Sales, Support by default). The phone
+ * number is shown only to staff who also hold ViewCustomerPhone
+ * (customers.view-phone); everyone else sees it masked (017••••••678).
+ * Staff can reply by hand to a Facebook/WhatsApp thread — the reply goes
+ * out through the same sender the AI uses, and pauses the AI for that
+ * thread until staff resumes it.
  */
 #[Layout('layouts::admin')]
 #[Title('Chatbot chats')]
@@ -30,9 +38,27 @@ class Conversations extends Component
 
     public ?int $selectedId = null;
 
+    public bool $canSeePhone = false;
+
+    public string $replyText = '';
+
+    private const CHANNELS = [
+        'text' => 'Text',
+        'voice' => 'Voice',
+        'facebook' => 'Facebook',
+        'messenger' => 'Messenger',
+        'whatsapp' => 'WhatsApp',
+    ];
+
     public function mount(): void
     {
         $this->authorize(P::ManageCustomers->value);
+        $this->canSeePhone = auth()->user()->can(P::ViewCustomerPhone->value);
+        // Direct link from a handover alert: ?thread=123 opens that thread.
+        $thread = (int) request()->query('thread', 0);
+        if ($thread > 0) {
+            $this->select($thread);
+        }
     }
 
     public function select(int $id): void
@@ -41,6 +67,7 @@ class Conversations extends Component
         // do not run the page route's can: middleware, so authorize here too.
         $this->authorize(P::ManageCustomers->value);
         $this->selectedId = $id;
+        $this->replyText = '';
     }
 
     public function updatedChannel(): void
@@ -53,6 +80,74 @@ class Conversations extends Component
         $this->resetPage();
     }
 
+    /** A staff member's own reply to a Facebook/WhatsApp thread. Pauses the AI for that thread. */
+    public function reply(SocialSender $sender): void
+    {
+        $this->authorize(P::ManageCustomers->value);
+        $selected = $this->selectedId ? ChatbotConversation::query()->find($this->selectedId) : null;
+        if (! $selected) {
+            return;
+        }
+        $this->validate(['replyText' => ['required', 'string', 'max:2000']]);
+        $target = (string) $selected->external_id;
+        if ($target === '' || ! in_array($selected->channel, ['facebook', 'messenger', 'whatsapp'], true)) {
+            $this->dispatch('hs-toast', type: 'error', message: 'এই চ্যাটে হাতে উত্তর দেওয়া যাবে না — শুধু Facebook/WhatsApp চ্যাটে।');
+
+            return;
+        }
+        $sent = match ($selected->channel) {
+            'facebook' => $sender->sendCommentReply($target, $this->replyText),
+            'messenger' => $sender->sendMessenger($target, $this->replyText),
+            'whatsapp' => $sender->sendWhatsApp($target, $this->replyText),
+        };
+        if (! $sent) {
+            $this->dispatch('hs-toast', type: 'error', message: 'পাঠানো যায়নি — সংযোগ ঠিক আছে কি না দেখুন (Settings → Social media)।');
+
+            return;
+        }
+        $selected->messages()->create([
+            'role' => 'assistant',
+            'content' => $this->replyText,
+            'source' => 'manual',
+        ]);
+        $selected->update(['ai_paused' => true, 'needs_human' => false]);
+        $this->replyText = '';
+        $this->dispatch('hs-toast', type: 'success', message: 'উত্তর পাঠানো হয়েছে। এই চ্যাটে AI এখন বন্ধ আছে — আবার চালু করতে নিচের বোতাম চাপুন।');
+    }
+
+    /** Turn the AI back on for the selected thread. */
+    public function resumeAi(): void
+    {
+        $this->authorize(P::ManageCustomers->value);
+        $selected = $this->selectedId ? ChatbotConversation::query()->find($this->selectedId) : null;
+        if (! $selected) {
+            return;
+        }
+        $selected->update(['ai_paused' => false, 'needs_human' => false]);
+        $this->dispatch('hs-toast', type: 'success', message: 'এই চ্যাটে AI আবার চালু হয়েছে।');
+    }
+
+    /** Name for a row — the phone only when this staff member may see it. */
+    public function displayName(ChatbotConversation $conversation): string
+    {
+        return $conversation->displayName($this->canSeePhone);
+    }
+
+    /** Phone for a row — full or masked, by permission. */
+    public function displayPhone(ChatbotConversation $conversation): string
+    {
+        if (! $conversation->customer_phone) {
+            return '';
+        }
+
+        return $this->canSeePhone ? $conversation->customer_phone : $conversation->maskedPhone();
+    }
+
+    public function channelLabel(string $channel): string
+    {
+        return self::CHANNELS[$channel] ?? $channel;
+    }
+
     public function render()
     {
         $conversations = ChatbotConversation::query()
@@ -62,6 +157,7 @@ class Conversations extends Component
                 $term = '%'.addcslashes(trim($this->q), '%_\\').'%';
                 $q->where(fn (Builder $s) => $s->where('customer_phone', 'like', $term)->orWhere('customer_name', 'like', $term));
             })
+            ->orderByDesc('needs_human')
             ->latest()
             ->paginate(20);
 
@@ -72,6 +168,7 @@ class Conversations extends Component
         return view('livewire.admin.chatbot.conversations', [
             'conversations' => $conversations,
             'selected' => $selected,
+            'channels' => self::CHANNELS,
         ]);
     }
 }

@@ -60,6 +60,7 @@
             ['label' => 'Telegram', 'route' => 'admin.settings.telegram', 'can' => P::ManageSms],
             ['label' => 'Customer sign-in', 'route' => 'admin.settings.sign-in', 'can' => P::ManageSettings],
             ['label' => 'AI assistant', 'route' => 'admin.settings.ai', 'can' => P::ManageSettings],
+            ['label' => 'Social media', 'route' => 'admin.settings.social', 'can' => P::ManageSettings],
             ['label' => 'Website widgets', 'route' => 'admin.settings.widgets', 'can' => P::ManageSettings],
             ['label' => 'Chatbot knowledge', 'route' => 'admin.chatbot.knowledge', 'can' => P::ManageSettings],
             ['label' => 'Tracking & pixels', 'route' => 'admin.settings.tracking', 'can' => P::ManageTracking],

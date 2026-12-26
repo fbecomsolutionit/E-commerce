@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\LandingPreviewController;
 use App\Http\Controllers\Admin\LandingVideoController;
 use App\Http\Controllers\Admin\OrderSearchController;
+use App\Http\Controllers\Admin\SocialConnectController;
 use App\Livewire\Admin;
 use Illuminate\Support\Facades\Route;
 
@@ -195,6 +196,23 @@ Route::livewire('/settings/ai', Admin\Settings\Ai::class)
 Route::livewire('/settings/widgets', Admin\Settings\Widgets::class)
     ->middleware('can:'.P::ManageSettings->value)
     ->name('settings.widgets');
+Route::livewire('/settings/social', Admin\Settings\Social::class)
+    ->middleware('can:'.P::ManageSettings->value)
+    ->name('settings.social');
+
+// Facebook Login OAuth for the Social media page (easy connect — no token typing).
+Route::get('/social/facebook/connect', [SocialConnectController::class, 'redirect'])
+    ->middleware('can:'.P::ManageSettings->value)
+    ->name('social.facebook.redirect');
+Route::get('/social/facebook/callback', [SocialConnectController::class, 'callback'])
+    ->middleware('can:'.P::ManageSettings->value)
+    ->name('social.facebook.callback');
+Route::get('/social/facebook/pages', [SocialConnectController::class, 'pages'])
+    ->middleware('can:'.P::ManageSettings->value)
+    ->name('social.facebook.pages');
+Route::post('/social/facebook/pages', [SocialConnectController::class, 'choosePage'])
+    ->middleware('can:'.P::ManageSettings->value)
+    ->name('social.facebook.choose');
 Route::livewire('/settings/tracking', Admin\Settings\TrackingSettings::class)
     ->middleware('can:'.P::ManageTracking->value)
     ->name('settings.tracking');

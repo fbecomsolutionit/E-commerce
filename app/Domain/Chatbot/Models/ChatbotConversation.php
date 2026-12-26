@@ -10,11 +10,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** One chatbot chat: a browser session, text or voice, and the order it produced. */
 class ChatbotConversation extends Model
 {
-    protected $fillable = ['session_id', 'channel', 'customer_name', 'customer_phone', 'state', 'state_data', 'order_id'];
+    protected $fillable = ['session_id', 'channel', 'external_id', 'customer_name', 'customer_phone', 'state', 'state_data', 'order_id', 'needs_human', 'ai_paused'];
 
     protected function casts(): array
     {
-        return ['state_data' => 'array'];
+        return ['state_data' => 'array', 'needs_human' => 'boolean', 'ai_paused' => 'boolean'];
     }
 
     /** @return HasMany<ChatbotMessage, $this> */
@@ -29,8 +29,21 @@ class ChatbotConversation extends Model
         return $this->belongsTo(Order::class);
     }
 
-    public function displayName(): string
+    public function displayName(bool $showPhone = true): string
     {
-        return $this->customer_name ?: ($this->customer_phone ?: 'অজানা ক্রেতা');
+        if ($this->customer_name) {
+            return $this->customer_name;
+        }
+        if ($showPhone && $this->customer_phone) {
+            return $this->customer_phone;
+        }
+
+        return 'অজানা ক্রেতা';
+    }
+
+    /** Phone with the middle hidden (017••••••678) — for staff without the view-phone permission. */
+    public function maskedPhone(): string
+    {
+        return \App\Domain\Support\Phone::mask($this->customer_phone);
     }
 }

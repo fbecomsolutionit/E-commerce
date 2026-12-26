@@ -43,6 +43,7 @@
                         </button>
                     </div>
 
+                    @if ($introDone)
                     <div class="flex-1 space-y-3 overflow-y-auto px-4 py-3" x-ref="chatScroll">
                         @foreach ($messages as $msg)
                             <div wire:key="chat-{{ $loop->index }}" class="flex {{ $msg['role'] === 'user' ? 'justify-end' : 'justify-start' }}">
@@ -84,6 +85,9 @@
                         </form>
                         <p class="pb-2 text-center text-[11px] text-stone-400">{{ __('This is an AI assistant, not a real person.') }}</p>
                     </div>
+                    @else
+                        @include('livewire.storefront.chatbot-intro', ['submitLabel' => 'চ্যাট শুরু করুন'])
+                    @endif
                 </div>
             @endif
 
@@ -102,6 +106,7 @@
                         </button>
                     </div>
 
+                    @if ($introDone)
                     <div class="flex-1 space-y-3 overflow-y-auto px-4 py-3" x-ref="callScroll">
                         <template x-for="(line, i) in lines" :key="i">
                             <div>
@@ -149,6 +154,9 @@
                         </div>
                         <p class="pt-3 text-center text-[11px] text-stone-400">{{ __('This is an AI assistant, not a real person.') }} {{ __('A microphone is needed.') }}</p>
                     </div>
+                    @else
+                        @include('livewire.storefront.chatbot-intro', ['submitLabel' => 'কল শুরু করুন'])
+                    @endif
                 </div>
             @endif
         </div>
