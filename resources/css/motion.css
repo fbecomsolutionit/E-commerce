@@ -1,0 +1,62 @@
+/*
+ * Shop motion. Only opacity and transform move (the phone's graphics chip does the work, so it stays
+ * smooth on low-end Androids and the layout never jumps). Everything is switched off for visitors who
+ * ask their device for less motion. Scroll-in effects are started by resources/js/motion.js.
+ */
+:root {
+    --hs-ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* Soft cross-fade between pages (browsers without it simply open the page). */
+    @view-transition { navigation: auto; }
+    ::view-transition-old(root) { animation: hs-page-out .14s ease-in both; }
+    ::view-transition-new(root) { animation: hs-page-in .24s var(--hs-ease) both; }
+
+    /* Blocks and cards below the fold rise in while scrolling. */
+    .hs-reveal { opacity: 0; }
+    .hs-reveal.hs-in { animation: hs-rise .6s var(--hs-ease) both; animation-delay: var(--hs-delay, 0ms); }
+
+    /* Product cards */
+    .hs-pcard { transition: transform .35s var(--hs-ease), box-shadow .35s var(--hs-ease), border-color .25s ease; }
+    @media (hover: hover) {
+        .hs-pcard:hover { transform: translateY(-5px); border-color: color-mix(in oklab, var(--accent) 55%, white); box-shadow: 0 14px 30px -12px color-mix(in oklab, var(--accent) 45%, transparent); }
+        .hs-pcard img { transition: transform .6s var(--hs-ease), opacity .3s ease; }
+        .hs-pcard:hover img { transform: scale(1.06); }
+    }
+
+    /* Buttons answer the finger (in a layer: an element's own utility classes still win) */
+    @layer components {
+    main button, main a[class*='bg-accent'], aside button { transition-property: color, background-color, border-color, box-shadow, transform, opacity; transition-duration: .2s; transition-timing-function: var(--hs-ease); }
+    main button:not(:disabled):active, main a[class*='bg-accent']:active, aside button:not(:disabled):active { transform: scale(.96); }
+    }
+
+    /* Cart counter bounces when something is added */
+    .hs-bump { animation: hs-bump .5s var(--hs-ease); }
+
+    /* Home banner text */
+    .hs-hero-text > * { animation: hs-rise .7s var(--hs-ease) both; }
+    .hs-hero-text > :nth-child(2) { animation-delay: .1s; }
+    .hs-hero-text > :nth-child(3) { animation-delay: .2s; }
+
+    /* Underline that draws itself under the category bar links (desktop) */
+    #category-bar > ul > li > a { position: relative; }
+    #category-bar > ul > li > a::after { content: ''; position: absolute; inset-inline: 0; bottom: 9px; height: 2px; border-radius: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .35s var(--hs-ease); }
+    #category-bar > ul > li > a:hover::after, #category-bar > ul > li > a.text-accent::after { transform: scaleX(1); }
+
+    /* A button that is saving or adding */
+    .hs-busy { pointer-events: none; }
+    .hs-busy svg { animation: hs-spin .7s linear infinite; }
+}
+
+/* Photo boxes show a quiet tone until the photo arrives. */
+.hs-pcard a > img { background: #f6f4f1; }
+
+
+.hs-fly { position: fixed; z-index: 80; pointer-events: none; border-radius: 10px; object-fit: cover; box-shadow: 0 10px 24px rgb(0 0 0 / .18); }
+
+@keyframes hs-rise { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+@keyframes hs-bump { 0%, 100% { transform: scale(1); } 35% { transform: scale(1.5); } 65% { transform: scale(.9); } }
+@keyframes hs-spin { to { transform: rotate(360deg); } }
+@keyframes hs-page-in { from { opacity: 0; } }
+@keyframes hs-page-out { to { opacity: 0; } }

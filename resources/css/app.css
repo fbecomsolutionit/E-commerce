@@ -1,0 +1,19 @@
+/*
+ * Shop pages (storefront, landing pages). Kept small: only classes used by shop views are
+ * scanned, so shoppers never download the admin's styles. Admin pages use panel.css.
+ */
+@import 'tailwindcss' source(none);
+@import './fonts.css';
+@import './base.css';
+@import './motion.css';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../views/storefront';
+@source '../views/landing';
+@source '../views/components';
+@source '../views/livewire/storefront';
+@source '../js';
+@source '../../app';
+@source not '../views/components/admin';
+@source not '../../app/Livewire/Admin';
+@source not '../../app/Http/Controllers/Admin';

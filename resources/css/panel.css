@@ -1,0 +1,12 @@
+/* Admin, sign-in and setup pages: the shop's styles plus the admin kit. */
+@import 'tailwindcss' source(none);
+@import './fonts.css';
+@import './fonts-panel.css';
+@import './admin.css';
+@import './base.css';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../views';
+@source '../js';
+@source '../../app';
+@source '../../addons';
