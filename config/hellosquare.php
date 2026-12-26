@@ -68,15 +68,14 @@ return [
         'token' => env('HELLOSQUARE_UPDATE_TOKEN'),
     ],
 
-    // Default business profile, used until the owner saves Admin → Settings → Business.
-    // Deliberately empty: every shop enters its own details (demo data fills them in demo mode).
+    // Default business profile (FB Ecom Solution IT), used until the owner saves Admin → Settings → Business.
     'business' => [
         'name' => env('APP_NAME', 'My Shop'),
         'site_name' => env('APP_NAME', 'My Shop'),
-        'tagline' => '',
-        'phone' => '',
+        'tagline' => 'Complete Digital Service Agency',
+        'phone' => '01835407350',
         'whatsapp' => '',
-        'email' => '',
+        'email' => 'fbecomsolutionit@gmail.com',
         'address' => '',
         'currency' => 'BDT',
         'currency_symbol' => '৳',
