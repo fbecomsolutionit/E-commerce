@@ -2,7 +2,7 @@
 
 /*
 |--------------------------------------------------------------------------
-| MasteryX defaults
+| FB Ecom Solution IT defaults
 |--------------------------------------------------------------------------
 | Non-secret defaults. Business owners change most of these from the admin
 | panel (Settings), which stores them in the database. Values here are only
@@ -49,8 +49,8 @@ return [
 
     // Settings ("footer" or "about"); the credit itself cannot be disabled.
     'attribution' => [
-        'text' => 'MasteryX',
-        'author' => 'Torikul Isalm',
+        'text' => 'FB Ecom Solution IT',
+        'author' => 'Torikul Islam',
         'url' => 'https://github.com/torikulislam-coder',
         'source_url' => env('HELLOSQUARE_SOURCE_URL', 'https://github.com/torikulislam-coder/E-Commerce'),
     ],
