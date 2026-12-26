@@ -63,7 +63,16 @@
         #mx-pop-time { font-size: 11px !important; }
         #mx-pop-close { width: 24px !important; height: 24px !important; }
     }
-    @media (max-width: 1023px) { #mx-order-popup { top: 74px !important; bottom: auto !important; left: 12px !important; right: auto !important; max-width: min(300px, calc(100vw - 24px)) !important; padding: 10px 34px 10px 10px !important; } }
+    @media (max-width: 1023px) {
+        /* Mobile: tiny, bottom-left corner, just above the mobile bottom nav
+           (~52px tall + safe-area inset; 12px clearance). Right-side buttons
+           (WhatsApp / chatbot / back-to-top) are on the opposite side. */
+        #mx-order-popup { top: auto !important; bottom: calc(64px + env(safe-area-inset-bottom)) !important; left: 12px !important; right: auto !important; max-width: min(280px, calc(100vw - 24px)) !important; padding: 8px 30px 8px 8px !important; gap: 8px !important; }
+        #mx-order-popup #mx-pop-avatar { width: 32px !important; height: 32px !important; font-size: 13px !important; }
+        #mx-order-popup > span:nth-of-type(2) { font-size: 12px !important; }
+        #mx-pop-time { font-size: 10.5px !important; }
+        #mx-pop-close { width: 22px !important; height: 22px !important; }
+    }
     @media (prefers-reduced-transparency: reduce) { #mx-order-popup { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 </style>
 <script>
