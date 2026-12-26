@@ -37,6 +37,9 @@ class Conversations extends Component
 
     public function select(int $id): void
     {
+        // mount() runs only on the first render — Livewire update requests
+        // do not run the page route's can: middleware, so authorize here too.
+        $this->authorize(P::ManageCustomers->value);
         $this->selectedId = $id;
     }
 

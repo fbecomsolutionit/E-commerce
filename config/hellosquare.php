@@ -181,7 +181,7 @@ return [
         'tts_provider' => env('HELLOSQUARE_CHATBOT_TTS_PROVIDER', 'browser'), // browser | server
         'tts_url' => env('HELLOSQUARE_CHATBOT_TTS_URL'),     // default: same as base_url
         'tts_api_key' => env('HELLOSQUARE_CHATBOT_TTS_API_KEY'), // default: same as api_key
-        'tts_model' => env('HELLOSQUARE_CHATBOT_TTS_MODEL', 'tts-1'),
+        'tts_model' => env('HELLOSQUARE_CHATBOT_TTS_MODEL', 'tts-1'), // OpenAI default; for Groq use canopylabs/orpheus-v1-english
         'tts_voice' => env('HELLOSQUARE_CHATBOT_TTS_VOICE'),
         'tts_rate' => env('HELLOSQUARE_CHATBOT_TTS_RATE', 1),
         'tts_pitch' => env('HELLOSQUARE_CHATBOT_TTS_PITCH', 1),

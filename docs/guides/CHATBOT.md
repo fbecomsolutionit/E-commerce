@@ -108,12 +108,13 @@ Nothing is trained. The bot reads **live shop data at answer time**:
 - **Products, prices, stock, categories, pages, delivery and payment
   settings** are read through the same tools the chat uses, so a new
   product or a price change is known automatically. An hourly scheduled
-  job (`hellosquare:chatbot-sync`, in `routes/console.php`) rebuilds a
-  cached shop-knowledge snapshot; a chat that finds it stale rebuilds it
-  on the spot.
+  job (`hellosquare:chatbot-sync`, in `routes/console.php`) rebuilds the
+  cached shop-knowledge snapshot; the snapshot is cached for one hour,
+  and the next chat after it expires rebuilds it.
 - **Knowledge (Admin → Chatbot knowledge):** the owner can add Q&A pairs
-  and shop facts ("Do you deliver to Khulna? — Yes, 2–3 days"). The bot
-  checks these first, before anything else.
+  and shop facts ("Do you deliver to Khulna? — Yes, 2–3 days"). In the
+  keyword path the bot checks these first, before anything else; when the
+  AI answers, they are part of its instructions, so it answers from them too.
 - **Learning list ("শেখার তালিকা"):** questions the bot could not answer
   are logged there with how many times they were asked. The owner adds
   the missing answer from the list, and the question is marked resolved.

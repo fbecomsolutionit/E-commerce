@@ -14,10 +14,11 @@ use Illuminate\Support\Facades\Cache;
 /**
  * Shop knowledge snapshot: the facts the chatbot answers from, rebuilt from
  * LIVE shop data (never trained into a model). The hourly sync command
- * (hellosquare:chatbot-sync) refreshes the cache; a chat that finds it stale
- * rebuilds it on the spot. New products, price changes and new pages are
- * therefore known automatically — the owner only writes the things the
- * catalogue cannot say (policies, offers) as knowledge Q&A pairs.
+ * (hellosquare:chatbot-sync) refreshes the cache; the snapshot is cached
+ * for one hour, and the next chat after it expires rebuilds it. New products,
+ * price changes and new pages are therefore known automatically — the owner
+ * only writes the things the catalogue cannot say (policies, offers) as
+ * knowledge Q&A pairs.
  *
  * Nothing here leaves the shop except inside the LLM call itself, exactly
  * like the product list the model already sees through its tools.

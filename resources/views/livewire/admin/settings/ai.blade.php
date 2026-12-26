@@ -122,7 +122,7 @@
                             <input id="cb-tts-key" class="input" type="password" wire:model="chatbotTtsApiKey" autocomplete="off" placeholder="{{ $chatbotTtsKeySaved ? '•••••••• saved — type to replace' : '' }}">
                         </x-admin.settings-field>
                         @if ($chatbotTtsKeySaved)<div><button type="button" wire:click="removeChatbotKey('tts')" wire:confirm="Remove the saved text-to-speech key?" class="btn btn-danger btn-sm">Remove saved key</button></div>@endif
-                        <x-admin.settings-field label="Text-to-speech model" for="cb-tts-model" error="chatbotTtsModel">
+                        <x-admin.settings-field label="Text-to-speech model" for="cb-tts-model" error="chatbotTtsModel" help="Groq: canopylabs/orpheus-v1-english. OpenAI: tts-1.">
                             <input id="cb-tts-model" class="input" type="text" wire:model="chatbotTtsModel">
                         </x-admin.settings-field>
                     @endif

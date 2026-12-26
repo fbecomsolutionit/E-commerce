@@ -2,7 +2,6 @@
     @if ($show)
         <div x-data="chatbotWidget(@js([
             'sessionId' => $sessionId,
-            'textUrl' => route('chatbot.message'),
             'voiceUrl' => route('chatbot.voice.message'),
             'agentName' => $agentName,
             'ttsProvider' => $tts['provider'],
@@ -215,7 +214,10 @@
                     this.addLine('you', text);
                     this.status = '{{ __('Thinking…') }}';
                     try {
-                        const res = await fetch(cfg.textUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify({ message: text }), credentials: 'same-origin' });
+                        // Through the voice endpoint (not the text one): the
+                        // turn is recorded as a voice turn, and the reply
+                        // carries server TTS audio when one is configured.
+                        const res = await fetch(cfg.voiceUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify({ transcript: text }), credentials: 'same-origin' });
                         const data = await res.json();
                         this.status = '';
                         if (data.reply) { this.addLine('ai', data.reply); this.speakOrPlay(data); }
@@ -230,7 +232,9 @@
                         this.audio.play().catch(() => {});
                         return;
                     }
-                    if (cfg.ttsProvider !== 'server' && 'speechSynthesis' in window) this.speakBrowser(data.reply || '');
+                    // No server audio (server TTS off, or it failed): the
+                    // browser speaks instead of staying silent.
+                    if ('speechSynthesis' in window) this.speakBrowser(data.reply || '');
                 },
                 speakBrowser(text) {
                     window.speechSynthesis.cancel();

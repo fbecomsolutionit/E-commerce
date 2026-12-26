@@ -38,6 +38,9 @@ class ChatbotService
 
     private const MAX_HISTORY = 10;
 
+    /** Set when the LLM hit the provider's rate limit on this turn (see askLlm). */
+    private bool $rateLimited = false;
+
     public function __construct(
         private AgentShop $shop,
         private KeywordAssistant $fallback,
@@ -126,7 +129,7 @@ class ChatbotService
             return [];
         }
 
-        return $conversation->messages()->latest()->limit($limit)->get()->reverse()->values()
+        return $conversation->messages()->reorder()->latest()->limit($limit)->get()->reverse()->values()
             ->map(fn ($m) => ['role' => $m->role, 'content' => $m->content, 'products' => $m->products])->all();
     }
 
@@ -144,12 +147,12 @@ class ChatbotService
         }
 
         $conversation = $this->conversation($sessionId, $channel);
-        $conversation->messages()->create(['role' => 'user', 'content' => $message]);
 
         // Order collection and the SMS-code wait are deterministic — the
         // keyword flow owns those turns even when the LLM is on. They are
         // checked BEFORE the rate limits so a code entry is never blocked.
         if (in_array($conversation->state, ['collecting', 'awaiting_otp'], true)) {
+            $conversation->messages()->create(['role' => 'user', 'content' => $message]);
             $result = $this->fallback->reply($conversation, $message, $request, $channel);
             $this->saveAssistantMessage($conversation, $result);
 
@@ -170,6 +173,10 @@ class ChatbotService
             \Illuminate\Support\Facades\RateLimiter::hit('chatbot-day:'.(string) $request->ip(), 86400);
         }
 
+        // Saved only after the limit checks, so a blocked message leaves no
+        // dangling user turn in the transcript.
+        $conversation->messages()->create(['role' => 'user', 'content' => $message]);
+
         $result = $this->llmConfigured() && ! $this->overMonthlyLimit()
             ? $this->askLlm($conversation, $message, $request, $channel)
             : null;
@@ -177,6 +184,11 @@ class ChatbotService
         if ($result === null) {
             // No key, free allowance used up, or the LLM failed: keyword answers.
             $result = $this->fallback->reply($conversation, $message, $request, $channel);
+            if ($this->rateLimited) {
+                // The provider was busy: say so above the keyword answer.
+                $result['reply'] = 'এখন অনেকেই কথা বলছে, একটু পরে আবার চেষ্টা করুন। '.$result['reply'];
+                $this->rateLimited = false;
+            }
         }
         $this->saveAssistantMessage($conversation, $result);
 
@@ -197,12 +209,14 @@ class ChatbotService
 
     private function baseUrl(): string
     {
-        return rtrim((string) settings('chatbot.base_url', 'https://api.groq.com/openai/v1'), '/');
+        // A saved empty value must not blank out the default: the settings
+        // store keeps a null row, and settings() returns it, not the default.
+        return rtrim((string) (settings('chatbot.base_url', 'https://api.groq.com/openai/v1') ?: 'https://api.groq.com/openai/v1'), '/');
     }
 
     private function model(): string
     {
-        return (string) settings('chatbot.model', 'openai/gpt-oss-20b');
+        return (string) (settings('chatbot.model', 'openai/gpt-oss-20b') ?: 'openai/gpt-oss-20b');
     }
 
     public function sttUrl(): string
@@ -217,7 +231,7 @@ class ChatbotService
 
     public function sttModel(): string
     {
-        return (string) settings('chatbot.stt_model', 'whisper-large-v3-turbo');
+        return (string) (settings('chatbot.stt_model', 'whisper-large-v3-turbo') ?: 'whisper-large-v3-turbo');
     }
 
     public function ttsUrl(): string
@@ -232,7 +246,7 @@ class ChatbotService
 
     public function ttsModel(): string
     {
-        return (string) settings('chatbot.tts_model', 'tts-1');
+        return (string) (settings('chatbot.tts_model', 'tts-1') ?: 'tts-1');
     }
 
     private function overMonthlyLimit(): bool
@@ -266,7 +280,11 @@ class ChatbotService
      */
     private function askLlm(ChatbotConversation $conversation, string $message, Request $request, string $channel): ?array
     {
-        $history = $conversation->messages()->latest()->limit(self::MAX_HISTORY)->get()->reverse()->values()
+        $this->rateLimited = false;
+        // reorder(): the messages() relation orders ASC, and latest() only
+        // appends a DESC key — without reorder() the limit would take the
+        // OLDEST turns and the LLM would stop seeing the newest message.
+        $history = $conversation->messages()->reorder()->latest()->limit(self::MAX_HISTORY)->get()->reverse()->values()
             ->map(fn ($m) => ['role' => $m->role, 'content' => Str::limit($m->content, 500)])->all();
 
         $messages = array_merge(
@@ -275,7 +293,9 @@ class ChatbotService
         );
         $products = [];
         $order = null;
-        $rateLimited = false;
+        // One count per user turn, not per tool round — the setting is
+        // "Maximum AI answers per month".
+        $this->countCall();
 
         try {
             for ($round = 0; $round < self::MAX_TOOL_ROUNDS; $round++) {
@@ -287,10 +307,9 @@ class ChatbotService
                         'tools' => $this->tools(),
                         'tool_choice' => 'auto',
                     ]);
-                $this->countCall();
 
                 if ($response->status() === 429) {
-                    $rateLimited = true;
+                    $this->rateLimited = true;
                     break;
                 }
                 if (! $response->successful()) {
@@ -310,7 +329,7 @@ class ChatbotService
                 foreach ($calls as $call) {
                     $name = (string) ($call['function']['name'] ?? '');
                     $args = json_decode((string) ($call['function']['arguments'] ?? '{}'), true) ?: [];
-                    $toolResult = $this->runTool($name, $args, $conversation, $request, $channel, $products, $order);
+                    $toolResult = $this->runTool($name, $args, $conversation, $request, $channel, $products, $order, $message);
                     $messages[] = ['role' => 'tool', 'tool_call_id' => (string) ($call['id'] ?? ''), 'content' => $toolResult];
                     if ($conversation->fresh()->state === 'awaiting_otp') {
                         // The order is waiting for the SMS code: stop and ask for it, in the customer's language.
@@ -322,10 +341,8 @@ class ChatbotService
             Log::warning('Chatbot LLM unreachable', ['reason' => $e->getMessage()]);
         }
 
-        if ($rateLimited) {
-            return ['reply' => 'এখন অনেকেই কথা বলছে, একটু পরে আবার চেষ্টা করুন।', 'products' => [], 'order' => null, 'state' => 'idle'];
-        }
-
+        // null (not the busy message): the caller falls back to keyword
+        // answers, which can still answer the question and take the order.
         return null;
     }
 
@@ -338,7 +355,7 @@ class ChatbotService
             ."\nTone: {$tone} — warm, natural spoken Bangla, short sentences, like a helpful shopkeeper. Reply in the customer's language (Bangla by default; English if they write English)."
             ."\nYou are an AI assistant, never a real person — never claim to be human."
             ."\nRules: answer ONLY from the shop facts below and the tools. Never invent a product, price, stock level, delivery charge or policy. Prices and stock always come from the tools, in taka (৳)."
-            ."\nTo order: collect the product, quantity, customer name, mobile number, full address and district, read back the total, and only then call create_order — cash on delivery only. If the tool says an SMS code was sent, ask the customer for the 6-digit code."
+            ."\nTo order: collect the product, quantity, customer name, mobile number, full address and district, call delivery_quote for the same items and district, read back the total, and only then — after the customer confirms the total — call create_order. Cash on delivery only. If a product has options (variants), ask the customer which one and pass its variant_id — never order a variable product without one. If the tool says an SMS code was sent, ask the customer for the 6-digit code."
             ."\nIf you do not know something, say so and offer the shop phone instead of guessing."
             ."\nShop facts:\n".$this->knowledge->forPrompt();
     }
@@ -368,6 +385,7 @@ class ChatbotService
                 'parameters' => ['type' => 'object', 'properties' => [
                     'items' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
                         'product' => ['type' => 'string'], 'quantity' => ['type' => 'integer'],
+                        'variant_id' => ['type' => 'integer', 'description' => 'Variant id, when the product has options — from search_products or get_product (variants list).'],
                     ], 'required' => ['product', 'quantity']]],
                     'district' => ['type' => 'string', 'description' => 'District name, e.g. Dhaka'],
                     'thana' => ['type' => 'string', 'description' => 'Thana name, if the customer gave one'],
@@ -379,6 +397,7 @@ class ChatbotService
                 'parameters' => ['type' => 'object', 'properties' => [
                     'items' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
                         'product' => ['type' => 'string'], 'quantity' => ['type' => 'integer'],
+                        'variant_id' => ['type' => 'integer', 'description' => 'Variant id, when the product has options — from search_products or get_product (variants list).'],
                     ], 'required' => ['product', 'quantity']]],
                     'name' => ['type' => 'string'],
                     'phone' => ['type' => 'string', 'description' => 'Bangladeshi mobile, e.g. 01712345678'],
@@ -397,13 +416,13 @@ class ChatbotService
      * @param  array<string, mixed>  $args
      * @param  list<array{slug: string, name: string, price: string, url: string}>  $products
      */
-    private function runTool(string $name, array $args, ChatbotConversation $conversation, Request $request, string $channel, array &$products, ?array &$order): string
+    private function runTool(string $name, array $args, ChatbotConversation $conversation, Request $request, string $channel, array &$products, ?array &$order, string $userMessage): string
     {
         return match ($name) {
             'search_products' => $this->toolSearchProducts($args, $products),
             'get_product' => $this->toolGetProduct($args, $products),
-            'delivery_quote' => $this->toolQuote($args),
-            'create_order' => $this->toolCreateOrder($args, $conversation, $request, $channel, $order),
+            'delivery_quote' => $this->toolQuote($args, $conversation),
+            'create_order' => $this->toolCreateOrder($args, $conversation, $request, $channel, $order, $userMessage),
             default => 'Unknown tool.',
         };
     }
@@ -436,7 +455,7 @@ class ChatbotService
         return json_encode($found, JSON_UNESCAPED_UNICODE);
     }
 
-    private function toolQuote(array $args): string
+    private function toolQuote(array $args, ChatbotConversation $conversation): string
     {
         $district = $this->resolveDistrictName((string) ($args['district'] ?? ''));
         if (! $district) {
@@ -453,10 +472,16 @@ class ChatbotService
             return 'Could not quote: '.(string) ($quote['message'] ?? 'invalid items.');
         }
 
+        // Remember what was quoted: create_order is only allowed after the
+        // customer confirms this exact total (see toolCreateOrder).
+        $data = (array) ($conversation->state_data ?? []);
+        $data['quoted'] = ['items' => (array) ($args['items'] ?? []), 'district_id' => $district->id, 'total' => $quote['total'] ?? 0];
+        $conversation->update(['state_data' => $data]);
+
         return 'Subtotal ৳'.number_format((float) ($quote['subtotal'] ?? 0), 0).', delivery ৳'.number_format((float) ($quote['delivery_charge'] ?? 0), 0).', total ৳'.number_format((float) ($quote['total'] ?? 0), 0).' (cash on delivery).';
     }
 
-    private function toolCreateOrder(array $args, ChatbotConversation $conversation, Request $request, string $channel, ?array &$order): string
+    private function toolCreateOrder(array $args, ChatbotConversation $conversation, Request $request, string $channel, ?array &$order, string $userMessage): string
     {
         $district = $this->resolveDistrictName((string) ($args['district'] ?? ''));
         if (! $district) {
@@ -466,15 +491,34 @@ class ChatbotService
         if (! $phone) {
             return 'The phone number is not a valid Bangladeshi mobile. Ask the customer for it again.';
         }
+        // "Confirm the total first" is enforced in code, not just the prompt:
+        // a delivery_quote for these exact items + district must be on file
+        // and the customer's latest message must affirm it.
+        $data = (array) ($conversation->state_data ?? []);
+        $quoted = (array) ($data['quoted'] ?? []);
+        $confirmed = $quoted !== []
+            && $this->sameItems((array) ($quoted['items'] ?? []), (array) ($args['items'] ?? []))
+            && (int) ($quoted['district_id'] ?? 0) === $district->id
+            && $this->isAffirmation($userMessage);
+        if (! $confirmed) {
+            return 'The customer has not confirmed the total yet. Call delivery_quote for these items and district, show the total to the customer, and only call create_order after they confirm it.';
+        }
         $thanaId = null;
         if (filled($args['thana'] ?? null)) {
             $thana = \App\Domain\Shipping\Models\Thana::query()->where('district_id', $district->id)->where('is_active', true)
                 ->where(fn ($q) => $q->where('name', (string) $args['thana'])->orWhere('name_bn', (string) $args['thana']))->first();
             $thanaId = $thana?->id;
         }
-        // Idempotency key from the order itself (see KeywordAssistant::placeOrder):
-        // a re-sent identical order is one order; a different order is not swallowed.
-        $attemptKey = 'chatbot-'.substr(md5(json_encode([(array) ($args['items'] ?? []), $phone, trim((string) ($args['address'] ?? '')), $district->id], JSON_UNESCAPED_UNICODE) ?: ''), 0, 12);
+        // One random nonce per order-collection attempt, kept in state_data:
+        // a re-sent identical order is one order (OTP retry reuses the nonce),
+        // but a genuine reorder later gets a fresh nonce and a new order.
+        $nonce = (string) ($data['nonce'] ?? '');
+        if ($nonce === '') {
+            $nonce = Str::random(16);
+            $data['nonce'] = $nonce;
+            $conversation->update(['state_data' => $data]);
+        }
+        $attemptKey = 'chatbot-'.substr(md5(json_encode([$nonce, (array) ($args['items'] ?? []), $phone, trim((string) ($args['address'] ?? '')), $district->id], JSON_UNESCAPED_UNICODE) ?: ''), 0, 12);
         [$status, $res] = $this->shop->order([
             'items' => (array) ($args['items'] ?? []),
             'customer' => [
@@ -490,13 +534,19 @@ class ChatbotService
 
         if ($status === 201) {
             $order = ['order_number' => $res['order_number'] ?? null, 'total' => $res['total'] ?? null];
-            $conversation->update(['order_id' => $this->orderIdByNumber((string) ($res['order_number'] ?? '')), 'customer_name' => trim((string) ($args['name'] ?? '')), 'customer_phone' => $phone]);
+            // Order placed: the attempt is over — a later reorder needs a
+            // fresh nonce and a fresh quote confirmation.
+            $data = (array) ($conversation->state_data ?? []);
+            unset($data['nonce'], $data['quoted']);
+            $conversation->update(['order_id' => $this->orderIdByNumber((string) ($res['order_number'] ?? '')), 'customer_name' => trim((string) ($args['name'] ?? '')), 'customer_phone' => $phone, 'state_data' => $data === [] ? null : $data]);
 
             return 'Order placed. Order number '.($res['order_number'] ?? '').', total ৳'.number_format((float) ($res['total'] ?? 0), 0).', cash on delivery. Tell the customer the order number.';
         }
         if ($status === 202) {
             // Fraud check wants an SMS code: keep the order and wait for it.
+            // The nonce stays so the OTP retry sends the same attempt key.
             $conversation->update(['state' => 'awaiting_otp', 'state_data' => [
+                'nonce' => $nonce,
                 'pending_order' => [
                     'items' => (array) ($args['items'] ?? []),
                     'name' => trim((string) ($args['name'] ?? '')),
@@ -515,7 +565,7 @@ class ChatbotService
             return 'This order was already placed. Order number '.($res['order_number'] ?? '').'.';
         }
 
-        return 'Order failed: '.(string) ($res['message'] ?? 'try again.');
+        return self::orderErrorMessage($status);
     }
 
     private function resolveDistrictName(string $text): ?\App\Domain\Shipping\Models\District
@@ -523,6 +573,47 @@ class ChatbotService
         [$district] = KeywordAssistant::resolveDistrict($text);
 
         return $district;
+    }
+
+    /** Customer-facing order failure text — never leak Agent-API wording to shoppers. */
+    public static function orderErrorMessage(int $status): string
+    {
+        return match ($status) {
+            403 => 'দুঃখিত, এখন AI দিয়ে অর্ডার নেওয়া যাচ্ছে না। পণ্যের পেজ থেকে সরাসরি অর্ডার করুন।',
+            429 => 'এখন অনেকেই অর্ডার করছে — একটু পরে আবার চেষ্টা করুন।',
+            default => 'দুঃখিত, অর্ডারটি করা যায়নি। তথ্যগুলো মিলিয়ে আবার চেষ্টা করুন, অথবা দোকানে ফোন করুন।',
+        };
+    }
+
+    /** Does the customer's latest message affirm the total? Same words as the keyword confirm step. */
+    private function isAffirmation(string $message): bool
+    {
+        $lower = mb_strtolower(trim($message));
+
+        return str_contains($lower, 'হ্যাঁ') || str_contains($lower, 'হ্যা') || str_contains($lower, 'yes')
+            || str_contains($lower, 'ঠিক') || str_contains($lower, 'কনফার্ম') || str_contains($lower, 'confirm')
+            || str_contains($lower, 'ok') || str_contains($lower, 'ওকে') || str_contains($lower, 'জি');
+    }
+
+    /** Same items (product slug + quantity + variant), order-insensitive. */
+    private function sameItems(array $a, array $b): bool
+    {
+        $norm = function (array $items): array {
+            $out = [];
+            foreach ($items as $item) {
+                $item = (array) $item;
+                $slug = (string) ($item['product'] ?? $item['slug'] ?? '');
+                if ($slug === '') {
+                    continue;
+                }
+                $out[$slug] = ['quantity' => (int) ($item['quantity'] ?? 1), 'variant_id' => (int) ($item['variant_id'] ?? 0)];
+            }
+            ksort($out);
+
+            return $out;
+        };
+
+        return $norm($a) === $norm($b);
     }
 
     private function orderIdByNumber(string $orderNumber): ?int

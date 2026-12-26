@@ -56,7 +56,7 @@ return new class extends Migration
 
         Schema::create('chatbot_unanswered_questions', function (Blueprint $table) {
             $table->id();
-            $table->string('question', 500)->index();
+            $table->string('question', 500); // no index: 500 chars in utf8mb4 (2000 bytes) fails on old MySQL (ERROR 1071)
             $table->string('channel', 8)->default('text');          // text | voice
             $table->unsignedInteger('times_asked')->default(1);
             $table->boolean('resolved')->default(false);

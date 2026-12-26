@@ -35,20 +35,29 @@ class ChatbotController extends Controller
     }
 
     /**
-     * One voice turn: an audio clip in, transcript + reply + (maybe) audio out.
-     * The browser prefers its own SpeechRecognition and only uploads here
-     * when the browser cannot listen; when it does, Groq Whisper transcribes.
-     * The reply is spoken in the browser by default (speechSynthesis); a
-     * server TTS endpoint is only used when the owner configured one.
+     * One voice turn: a transcript or an audio clip in, transcript + reply +
+     * (maybe) audio out. The browser prefers its own SpeechRecognition and
+     * sends the transcript here; only browsers without it upload a clip,
+     * which Groq Whisper transcribes. The reply is spoken in the browser by
+     * default (speechSynthesis); a server TTS endpoint is only used when
+     * the owner configured one.
      */
     public function voiceMessage(Request $request, VoiceService $voice): JsonResponse
     {
         if (! $this->chatbot->voiceEnabled()) {
             return response()->json(['disabled' => true, 'reply' => 'দুঃখিত, ভয়েস কল এখন বন্ধ আছে।'], 503);
         }
-        $data = $request->validate(['audio' => ['required', 'file', 'max:10240']]);
+        $data = $request->validate([
+            'audio' => ['nullable', 'file', 'max:10240', 'mimetypes:audio/webm,audio/mp4,audio/mpeg,audio/wav,audio/ogg,audio/x-m4a,audio/flac'],
+            'transcript' => ['nullable', 'string', 'max:'.ChatbotService::MAX_MESSAGE],
+        ]);
 
-        $transcript = $voice->transcribe($data['audio']);
+        // Browser speech recognition already transcribed: use its text.
+        // Otherwise transcribe the uploaded clip with Whisper.
+        $transcript = trim((string) ($data['transcript'] ?? ''));
+        if ($transcript === '' && ! empty($data['audio'])) {
+            $transcript = $voice->transcribe($data['audio']);
+        }
         if (! $transcript) {
             return response()->json([
                 'error' => 'not_heard',

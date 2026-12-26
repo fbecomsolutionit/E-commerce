@@ -9,6 +9,7 @@ use App\Domain\Shipping\Models\District;
 use App\Domain\Support\Money;
 use App\Domain\Support\Phone;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /**
  * The no-key fallback: answers from the catalogue and settings with plain
@@ -86,6 +87,7 @@ class KeywordAssistant
 
         return match ($step) {
             'product' => $this->stepProduct($conversation, $message, $data, $channel),
+            'variant' => $this->stepVariant($conversation, $message, $data, $channel),
             'quantity' => $this->stepQuantity($conversation, $message, $data, $channel),
             'name' => $this->stepName($conversation, $message, $data, $channel),
             'phone' => $this->stepPhone($conversation, $message, $data, $channel),
@@ -106,6 +108,10 @@ class KeywordAssistant
             $data['matches'] = [];
             $data['items'] = [['product' => $slug, 'quantity' => 1]];
             $product = $this->productSummary($slug);
+            $variant = $this->askVariant($conversation, $data, $product, $channel);
+            if ($variant !== null) {
+                return $variant;
+            }
             $data['step'] = 'quantity';
             $this->setState($conversation, 'collecting', $data);
 
@@ -121,6 +127,11 @@ class KeywordAssistant
         if (count($products) === 1) {
             $slug = (string) $products[0]['product'];
             $data['items'] = [['product' => $slug, 'quantity' => 1]];
+            $product = $this->productSummary($slug);
+            $variant = $this->askVariant($conversation, $data, $product, $channel);
+            if ($variant !== null) {
+                return $variant;
+            }
             $data['step'] = 'quantity';
             $this->setState($conversation, 'collecting', $data);
             $shown = $this->normalizeProducts($products);
@@ -136,6 +147,54 @@ class KeywordAssistant
         }
 
         return $this->result("কয়েকটি পণ্য পেলাম, কোনটি চান? নম্বর লিখুন:\n".$list, $this->normalizeProducts(array_slice($products, 0, 5)), null, 'collecting');
+    }
+
+    /**
+     * Variable product? Ask which option before the quantity — a variable
+     * product without a variant_id is refused by the order service (422).
+     * Returns the variant question, or null when no option is needed.
+     *
+     * @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string}|null
+     */
+    private function askVariant(ChatbotConversation $conversation, array $data, ?array $product, string $channel): ?array
+    {
+        $slug = (string) ($data['items'][0]['product'] ?? '');
+        [$status, $found] = $this->shop->show($slug);
+        if ($status !== 200 || empty($found['needs_variant'])) {
+            return null;
+        }
+        $options = (array) ($found['variants'] ?? []);
+        if ($options === []) {
+            return null;
+        }
+        $data['variants'] = $options;
+        $data['step'] = 'variant';
+        $this->setState($conversation, 'collecting', $data);
+        $list = '';
+        foreach ($options as $i => $v) {
+            $list .= ($i + 1).'. '.($v['title'] ?? '').' — ৳'.number_format((float) ($v['price'] ?? 0), 0)."\n";
+        }
+
+        return $this->result('“'.($product['name'] ?? $slug).'” — কোনটি চান? নম্বর লিখুন:'."\n".$list, $product ? [$product] : [], null, 'collecting');
+    }
+
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    private function stepVariant(ChatbotConversation $conversation, string $message, array $data, string $channel): array
+    {
+        $options = (array) ($data['variants'] ?? []);
+        $n = $this->pickNumber($message, count($options));
+        if (! $n) {
+            return $this->result('তালিকা থেকে নম্বর লিখুন।', [], null, 'collecting');
+        }
+        $picked = (array) $options[$n - 1];
+        $data['items'][0]['variant_id'] = (int) ($picked['variant_id'] ?? 0);
+        $data['variant_title'] = (string) ($picked['title'] ?? '');
+        unset($data['variants']);
+        $data['step'] = 'quantity';
+        $this->setState($conversation, 'collecting', $data);
+        $product = $this->productSummary((string) ($data['items'][0]['product'] ?? ''));
+
+        return $this->result('“'.($data['variant_title'] !== '' ? $data['variant_title'] : ($product['name'] ?? '')).'” — কয়টা লাগবে? সংখ্যায় লিখুন (যেমন: ২)।', $product ? [$product] : [], null, 'collecting');
     }
 
     /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
@@ -267,7 +326,7 @@ class KeywordAssistant
         $product = $this->productSummary((string) $item['product']);
 
         $summary = "অর্ডারটি মিলিয়ে নিন:\n"
-            .'• পণ্য: '.($product['name'] ?? $item['product']).' × '.$item['quantity']."\n"
+            .'• পণ্য: '.($product['name'] ?? $item['product']).(! empty($data['variant_title']) ? ' ('.$data['variant_title'].')' : '').' × '.$item['quantity']."\n"
             .'• নাম: '.$data['name']."\n"
             .'• ফোন: '.$data['phone']."\n"
             .'• ঠিকানা: '.$data['address'].', '.$data['district']."\n"
@@ -302,11 +361,10 @@ class KeywordAssistant
     /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
     private function placeOrder(ChatbotConversation $conversation, Request $request, array $data, string $channel): array
     {
-        // The idempotency key is derived from the order itself: the same
-        // customer re-sending the same order counts as one order, but a
-        // different order later in the same chat is not swallowed as a
-        // repeat of the first (a fixed per-session key would do that).
-        $attemptKey = 'chatbot-'.substr(md5(json_encode([$data['items'], $data['phone'], $data['address'], $data['district_id']], JSON_UNESCAPED_UNICODE) ?: ''), 0, 12);
+        // One random nonce per order-collection attempt (see startCollecting):
+        // a re-sent identical order is one order (the OTP retry reuses the
+        // nonce), but a genuine reorder later gets a fresh nonce and a new order.
+        $attemptKey = 'chatbot-'.substr(md5(json_encode([(string) ($data['nonce'] ?? ''), $data['items'], $data['phone'], $data['address'], $data['district_id']], JSON_UNESCAPED_UNICODE) ?: ''), 0, 12);
         [$status, $res] = $this->shop->order([
             'items' => $data['items'],
             'customer' => [
@@ -341,15 +399,40 @@ class KeywordAssistant
 
         $this->setState($conversation, 'idle', []);
 
-        return $this->result('দুঃখিত, অর্ডারটি করা যায়নি: '.(string) ($res['message'] ?? 'আবার চেষ্টা করুন।'), [], null, 'idle');
+        return $this->result(ChatbotService::orderErrorMessage($status), [], null, 'idle');
     }
 
     /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
     private function handleOtp(ChatbotConversation $conversation, string $message, Request $request, array $data, string $channel): array
     {
+        $lower = mb_strtolower($message);
+        if ($this->containsAny($lower, ['বাতিল', 'cancel', 'থাক', 'লাগবে না'])) {
+            $this->setState($conversation, 'idle', []);
+            return $this->result('ঠিক আছে, অর্ডারটি বাতিল করা হয়েছে। আর কিছু লাগলে জানাবেন।', [], null, 'idle');
+        }
+        if ($this->containsAny($lower, ['আবার পাঠান', 'আবার পাঠাও', 'কোড আসেনি', 'আবার কোড'])) {
+            // SMS never arrived: send the same order again (same nonce, so
+            // it is the same attempt — the fraud check sends a fresh code).
+            $pending = (array) ($data['pending_order'] ?? []);
+            if ($pending === []) {
+                $this->setState($conversation, 'idle', []);
+                return $this->result('অর্ডারটি খুঁজে পেলাম না। অর্ডারটি আবার শুরু করুন।', [], null, 'idle');
+            }
+            $data['items'] = $pending['items'];
+            $data['name'] = $pending['name'];
+            $data['phone'] = $pending['phone'];
+            $data['address'] = $pending['address'];
+            $data['district_id'] = $pending['district_id'];
+            $data['thana_id'] = $pending['thana_id'] ?? null;
+            $data['note'] = $pending['note'] ?? null;
+            unset($data['pending_order']);
+            $this->setState($conversation, 'collecting', $data);
+
+            return $this->placeOrder($conversation, $request, $data, $channel);
+        }
         $code = preg_replace('/\D/', '', $message) ?? '';
         if (! preg_match('/^\d{6}$/', $code)) {
-            return $this->result('৬ সংখ্যার কোডটি লিখুন (আপনার ফোনে SMS-এ এসেছে)।', [], null, 'awaiting_otp');
+            return $this->result('৬ সংখ্যার কোডটি লিখুন (আপনার ফোনে SMS-এ এসেছে)। কোড না এলে “আবার পাঠান” লিখুন, বাতিল করতে “বাতিল” লিখুন।', [], null, 'awaiting_otp');
         }
         [$status, $res] = $this->shop->verify(['phone' => (string) ($data['phone'] ?? ''), 'code' => $code], $request);
         if ($status !== 200) {
@@ -398,7 +481,10 @@ class KeywordAssistant
     /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
     private function startCollecting(ChatbotConversation $conversation, string $flow, string $ask, string $channel): array
     {
-        $this->setState($conversation, 'collecting', ['flow' => $flow, 'step' => 'product', 'items' => []]);
+        // Fresh nonce per collection attempt: the idempotency key in
+        // placeOrder() includes it, so a genuine reorder later is a new
+        // order while an OTP retry reuses the same attempt.
+        $this->setState($conversation, 'collecting', ['flow' => $flow, 'step' => 'product', 'items' => [], 'nonce' => Str::random(16)]);
 
         return $this->result($ask, [], null, 'collecting');
     }

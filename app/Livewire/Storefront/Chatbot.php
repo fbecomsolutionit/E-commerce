@@ -3,7 +3,6 @@
 namespace App\Livewire\Storefront;
 
 use App\Domain\Chatbot\ChatbotService;
-use Illuminate\Http\Request;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -71,28 +70,28 @@ class Chatbot extends Component
         }
     }
 
-    public function send(Request $request, ChatbotService $chatbot): void
+    public function send(): void
     {
         $this->validate(['input' => ['required', 'string', 'max:'.ChatbotService::MAX_MESSAGE]]);
         $text = trim($this->input);
         $this->input = '';
         $this->messages[] = ['role' => 'user', 'content' => $text, 'products' => null];
 
-        $result = $chatbot->reply($this->sessionId, $text, $request, 'text');
+        $result = app(ChatbotService::class)->reply($this->sessionId, $text, request(), 'text');
         $this->messages[] = ['role' => 'assistant', 'content' => (string) ($result['reply'] ?? ''), 'products' => $result['products'] ?? null];
     }
 
-    public function quickReply(string $text, Request $request, ChatbotService $chatbot): void
+    public function quickReply(string $text): void
     {
         $this->input = $text;
-        $this->send($request, $chatbot);
+        $this->send();
     }
 
     /** Voice turns (fetch) store their messages server-side; reload them here. */
     #[On('chatbot-refresh')]
-    public function refreshHistory(ChatbotService $chatbot): void
+    public function refreshHistory(): void
     {
-        $this->messages = $chatbot->history($this->sessionId);
+        $this->messages = app(ChatbotService::class)->history($this->sessionId);
     }
 
     public function render()
