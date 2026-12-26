@@ -1,0 +1,40 @@
+<?php
+
+use Illuminate\Console\Scheduling\CallbackEvent;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+
+/*
+| Scheduled tasks. The server runs ONE cron line every minute:
+|   * * * * * cd /var/www/hellosquare && php artisan schedule:run >> /dev/null 2>&1
+| (see docs/DEPLOYMENT.md). Keep tasks light — the server has 1 GB RAM.
+|
+| Laravel starts each task as its own program (proc_open). Many shared hosts switch that off, and then
+| the cron looks fine while nothing runs, so there the tasks run inside the cron's own program.
+*/
+$task = static fn (string $command): Event|CallbackEvent => function_exists('proc_open')
+    ? Schedule::command($command)
+    : Schedule::call(fn () => Artisan::call($command))->name($command);
+
+// Keeps Laravel's speed caches fresh (first run after setup, and after .env or the code changes).
+$task('hellosquare:warm')->everyMinute()->withoutOverlapping(5);
+$task('hellosquare:prune')->hourly()->withoutOverlapping();
+$task('hellosquare:sync-shipments')->everyThirtyMinutes()->withoutOverlapping();
+$task('hellosquare:reconcile-payments')->everyTenMinutes()->withoutOverlapping();
+$task('hellosquare:due-follow-ups')->everyFiveMinutes()->withoutOverlapping();
+// EcomDrive (if connected): pick up any order status change the webhook missed.
+$task('hellosquare:order-sync-catch-up')->hourly()->withoutOverlapping();
+
+// In-app updates: continue a scheduled update every minute; look for new versions once a night
+// (minute spread per shop so not everyone asks GitHub at once). See App\Domain\Updates\Updater.
+// Also in maintenance mode: the update switches that on itself, and its last step switches it off.
+$task('hellosquare:update --work')->everyMinute()->withoutOverlapping(60)->evenInMaintenanceMode();
+$task('hellosquare:update --check --auto')
+    ->dailyAt(sprintf('03:%02d', crc32((string) config('app.key')) % 60))->withoutOverlapping();
+
+// Shared hosting (no always-running worker): send queued SMS, emails and tracking events from cron.
+// Last on purpose: it may use most of the minute.
+if (config('hellosquare.queue_via_cron')) {
+    $task('queue:work --stop-when-empty --max-time=50 --tries=3')->everyMinute()->withoutOverlapping(2);
+}
