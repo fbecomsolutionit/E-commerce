@@ -134,7 +134,7 @@ class ChatbotService
     }
 
     /**
-     * @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string, limited: bool}
+     * @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string, limited: bool}
      */
     public function reply(string $sessionId, string $message, Request $request, string $channel = 'text'): array
     {
@@ -276,7 +276,7 @@ class ChatbotService
      * Ask the LLM with tools. Returns null when it cannot answer (no key,
      * rate-limited, error) so the caller falls back to keyword answers.
      *
-     * @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string}|null
+     * @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string}|null
      */
     private function askLlm(ChatbotConversation $conversation, string $message, Request $request, string $channel): ?array
     {
@@ -356,6 +356,7 @@ class ChatbotService
             ."\nYou are an AI assistant, never a real person — never claim to be human."
             ."\nRules: answer ONLY from the shop facts below and the tools. Never invent a product, price, stock level, delivery charge or policy. Prices and stock always come from the tools, in taka (৳)."
             ."\nTo order: collect the product, quantity, customer name, mobile number, full address and district, call delivery_quote for the same items and district, read back the total, and only then — after the customer confirms the total — call create_order. Cash on delivery only. If a product has options (variants), ask the customer which one and pass its variant_id — never order a variable product without one. If the tool says an SMS code was sent, ask the customer for the 6-digit code."
+            ."\nWhen you suggest a product, the shop shows it as a clickable card with its photo, name, price and stock — mention the product by name and invite the customer to tap the card to open its page. Do not paste raw links."
             ."\nIf you do not know something, say so and offer the shop phone instead of guessing."
             ."\nShop facts:\n".$this->knowledge->forPrompt();
     }
@@ -414,7 +415,7 @@ class ChatbotService
      * Run one tool call. $products / $order collect what the reply shows.
      *
      * @param  array<string, mixed>  $args
-     * @param  list<array{slug: string, name: string, price: string, url: string}>  $products
+     * @param  list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>  $products
      */
     private function runTool(string $name, array $args, ChatbotConversation $conversation, Request $request, string $channel, array &$products, ?array &$order, string $userMessage): string
     {
@@ -427,7 +428,7 @@ class ChatbotService
         };
     }
 
-    /** @param  list<array{slug: string, name: string, price: string, url: string}>  $products */
+    /** @param  list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>  $products */
     private function toolSearchProducts(array $args, array &$products): string
     {
         $q = Str::limit(trim((string) ($args['query'] ?? '')), 100, '');
@@ -437,20 +438,20 @@ class ChatbotService
             return 'No products found for "'.$q.'".';
         }
         foreach ($list as $p) {
-            $products[] = ['slug' => (string) ($p['product'] ?? ''), 'name' => (string) ($p['name'] ?? ''), 'price' => '৳'.number_format((float) ($p['price'] ?? 0), 0), 'url' => (string) ($p['url'] ?? '')];
+            $products[] = ['slug' => (string) ($p['product'] ?? ''), 'name' => (string) ($p['name'] ?? ''), 'price' => '৳'.number_format((float) ($p['price'] ?? 0), 0), 'url' => (string) ($p['url'] ?? ''), 'image' => (string) ($p['image'] ?? ''), 'in_stock' => (bool) ($p['in_stock'] ?? true)];
         }
 
         return json_encode(array_map(fn ($p) => ['slug' => $p['product'], 'name' => $p['name'], 'price_taka' => $p['price'], 'in_stock' => $p['in_stock'] ?? null, 'url' => $p['url']], $list), JSON_UNESCAPED_UNICODE);
     }
 
-    /** @param  list<array{slug: string, name: string, price: string, url: string}>  $products */
+    /** @param  list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>  $products */
     private function toolGetProduct(array $args, array &$products): string
     {
         [$status, $found] = $this->shop->show(Str::limit(trim((string) ($args['slug'] ?? '')), 120, ''));
         if ($status !== 200) {
             return 'No product with that slug.';
         }
-        $products[] = ['slug' => (string) ($found['product'] ?? ''), 'name' => (string) ($found['name'] ?? ''), 'price' => '৳'.number_format((float) ($found['price'] ?? 0), 0), 'url' => (string) ($found['url'] ?? '')];
+        $products[] = ['slug' => (string) ($found['product'] ?? ''), 'name' => (string) ($found['name'] ?? ''), 'price' => '৳'.number_format((float) ($found['price'] ?? 0), 0), 'url' => (string) ($found['url'] ?? ''), 'image' => (string) ($found['image'] ?? ''), 'in_stock' => (bool) ($found['in_stock'] ?? true)];
 
         return json_encode($found, JSON_UNESCAPED_UNICODE);
     }
@@ -625,7 +626,7 @@ class ChatbotService
         return \App\Domain\Orders\Models\Order::query()->where('order_number', $orderNumber)->value('id');
     }
 
-    /** @param  array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string}  $result */
+    /** @param  array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string}  $result */
     private function saveAssistantMessage(ChatbotConversation $conversation, array $result): void
     {
         $conversation->messages()->create([

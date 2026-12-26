@@ -9,6 +9,8 @@
             'ttsRate' => $tts['rate'],
             'ttsPitch' => $tts['pitch'],
             'serverStt' => $serverStt,
+            'inStockLabel' => __('In stock'),
+            'outStockLabel' => __('Out of stock'),
         ]))" x-init="init()">
             {{-- Floating buttons: stacked above the WhatsApp button and the mobile bottom nav. --}}
             <div class="fixed right-4 bottom-36 z-40 flex flex-col gap-3 lg:bottom-24">
@@ -47,9 +49,19 @@
                                 <div class="max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-relaxed whitespace-pre-line {{ $msg['role'] === 'user' ? 'bg-brand-600 text-white' : 'bg-stone-100 text-stone-800' }}">{{ $msg['content'] }}</div>
                             </div>
                             @if (! empty($msg['products']))
-                                <div class="flex flex-wrap gap-2">
+                                <div class="space-y-2">
                                     @foreach ($msg['products'] as $p)
-                                        <a href="{{ $p['url'] }}" class="rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 hover:bg-brand-100">{{ $p['name'] }} · {{ $p['price'] }}</a>
+                                        <a href="{{ $p['url'] }}" class="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-2 shadow-sm transition hover:border-brand-300 hover:shadow">
+                                            @if (! empty($p['image']))
+                                                <img src="{{ $p['image'] }}" alt="{{ $p['name'] }}" class="size-14 shrink-0 rounded-lg object-cover">
+                                            @endif
+                                            <span class="min-w-0 flex-1">
+                                                <span class="block truncate text-sm font-semibold text-stone-800">{{ $p['name'] }}</span>
+                                                <span class="block text-sm font-bold text-brand-700">{{ $p['price'] }}</span>
+                                                <span class="block text-xs {{ ($p['in_stock'] ?? true) ? 'text-emerald-600' : 'text-red-600' }}">{{ ($p['in_stock'] ?? true) ? __('In stock') : __('Out of stock') }}</span>
+                                            </span>
+                                            <svg class="size-4 shrink-0 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6" /></svg>
+                                        </a>
                                     @endforeach
                                 </div>
                             @endif
@@ -92,10 +104,27 @@
 
                     <div class="flex-1 space-y-3 overflow-y-auto px-4 py-3" x-ref="callScroll">
                         <template x-for="(line, i) in lines" :key="i">
-                            <div class="flex" :class="line.who === 'you' ? 'justify-end' : 'justify-start'">
-                                <div class="max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-relaxed whitespace-pre-line"
-                                    :class="line.who === 'you' ? 'bg-emerald-600 text-white' : 'bg-stone-100 text-stone-800'"
-                                    x-text="line.text"></div>
+                            <div>
+                                <div class="flex" :class="line.who === 'you' ? 'justify-end' : 'justify-start'">
+                                    <div class="max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-relaxed whitespace-pre-line"
+                                        :class="line.who === 'you' ? 'bg-emerald-600 text-white' : 'bg-stone-100 text-stone-800'"
+                                        x-text="line.text"></div>
+                                </div>
+                                <template x-if="line.products && line.products.length">
+                                    <div class="mt-2 space-y-2">
+                                        <template x-for="p in line.products" :key="p.slug">
+                                            <a :href="p.url" class="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-2 shadow-sm transition hover:border-emerald-300 hover:shadow">
+                                                <template x-if="p.image"><img :src="p.image" :alt="p.name" class="size-14 shrink-0 rounded-lg object-cover"></template>
+                                                <span class="min-w-0 flex-1">
+                                                    <span class="block truncate text-sm font-semibold text-stone-800" x-text="p.name"></span>
+                                                    <span class="block text-sm font-bold text-emerald-700" x-text="p.price"></span>
+                                                    <span class="block text-xs" :class="p.in_stock === false ? 'text-red-600' : 'text-emerald-600'" x-text="p.in_stock === false ? cfg.outStockLabel : cfg.inStockLabel"></span>
+                                                </span>
+                                                <svg class="size-4 shrink-0 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6" /></svg>
+                                            </a>
+                                        </template>
+                                    </div>
+                                </template>
                             </div>
                         </template>
                         <p x-show="lines.length === 0" class="text-sm text-stone-500">{{ __('Tap the mic and speak — ask about a product or say "I want to order".') }}</p>
@@ -142,8 +171,8 @@
                     // Speech synthesis voices load late in some browsers; warm them up.
                     if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
                 },
-                addLine(who, text) {
-                    this.lines.push({ who, text });
+                addLine(who, text, products = []) {
+                    this.lines.push({ who, text, products });
                     this.$nextTick(() => { const el = this.$refs.callScroll; if (el) el.scrollTop = el.scrollHeight; });
                 },
                 async toggleMic() {
@@ -201,7 +230,7 @@
                             const data = await res.json();
                             this.status = '';
                             if (data.transcript) this.addLine('you', data.transcript);
-                            if (data.reply) { this.addLine('ai', data.reply); this.speakOrPlay(data); }
+                            if (data.reply) { this.addLine('ai', data.reply, data.products || []); this.speakOrPlay(data); }
                             if (data.error === 'not_heard') this.status = '{{ __('Could not hear you — please try again.') }}';
                         } catch (e) { this.status = '{{ __('Something went wrong — please try again.') }}'; }
                         Livewire.dispatch('chatbot-refresh');
@@ -220,7 +249,7 @@
                         const res = await fetch(cfg.voiceUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify({ transcript: text }), credentials: 'same-origin' });
                         const data = await res.json();
                         this.status = '';
-                        if (data.reply) { this.addLine('ai', data.reply); this.speakOrPlay(data); }
+                        if (data.reply) { this.addLine('ai', data.reply, data.products || []); this.speakOrPlay(data); }
                     } catch (e) { this.status = '{{ __('Something went wrong — please try again.') }}'; }
                     Livewire.dispatch('chatbot-refresh');
                 },

@@ -28,7 +28,7 @@ class KeywordAssistant
 {
     public function __construct(private AgentShop $shop, private ShopKnowledge $knowledge) {}
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     public function reply(ChatbotConversation $conversation, string $message, Request $request, string $channel = 'text'): array
     {
         $message = trim(preg_replace('/\s+/u', ' ', strip_tags($message)) ?? '');
@@ -74,7 +74,7 @@ class KeywordAssistant
 
     // ---- order / quote collection --------------------------------------------
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function handleCollecting(ChatbotConversation $conversation, string $message, Request $request, array $data, string $channel): array
     {
         $step = (string) ($data['step'] ?? 'product');
@@ -99,7 +99,7 @@ class KeywordAssistant
         };
     }
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function stepProduct(ChatbotConversation $conversation, string $message, array $data, string $channel): array
     {
         // The customer answered a numbered list of matches.
@@ -154,7 +154,7 @@ class KeywordAssistant
      * product without a variant_id is refused by the order service (422).
      * Returns the variant question, or null when no option is needed.
      *
-     * @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string}|null
+     * @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string}|null
      */
     private function askVariant(ChatbotConversation $conversation, array $data, ?array $product, string $channel): ?array
     {
@@ -178,7 +178,7 @@ class KeywordAssistant
         return $this->result('“'.($product['name'] ?? $slug).'” — কোনটি চান? নম্বর লিখুন:'."\n".$list, $product ? [$product] : [], null, 'collecting');
     }
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function stepVariant(ChatbotConversation $conversation, string $message, array $data, string $channel): array
     {
         $options = (array) ($data['variants'] ?? []);
@@ -197,7 +197,7 @@ class KeywordAssistant
         return $this->result('“'.($data['variant_title'] !== '' ? $data['variant_title'] : ($product['name'] ?? '')).'” — কয়টা লাগবে? সংখ্যায় লিখুন (যেমন: ২)।', $product ? [$product] : [], null, 'collecting');
     }
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function stepQuantity(ChatbotConversation $conversation, string $message, array $data, string $channel): array
     {
         $qty = $this->parseQuantity($message);
@@ -216,7 +216,7 @@ class KeywordAssistant
         return $this->result('ঠিক আছে, '.$qty.'টা। আপনার নাম লিখুন।', [], null, 'collecting');
     }
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function stepName(ChatbotConversation $conversation, string $message, array $data, string $channel): array
     {
         if (mb_strlen(trim($message)) < 2) {
@@ -230,7 +230,7 @@ class KeywordAssistant
         return $this->result('ধন্যবাদ, '.$data['name'].'। আপনার মোবাইল নম্বরটি দিন (যেমন: 01712345678)।', [], null, 'collecting');
     }
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function stepPhone(ChatbotConversation $conversation, string $message, array $data, string $channel): array
     {
         $found = Phone::extractAll($message);
@@ -246,7 +246,7 @@ class KeywordAssistant
         return $this->result('আপনার সম্পূর্ণ ঠিকানা লিখুন (বাসা/রোড, এলাকা)।', [], null, 'collecting');
     }
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function stepAddress(ChatbotConversation $conversation, string $message, array $data, string $channel): array
     {
         if (mb_strlen(trim($message)) < 5) {
@@ -259,7 +259,7 @@ class KeywordAssistant
         return $this->result('কোন জেলায় পাঠাবো? জেলার নাম লিখুন (যেমন: ঢাকা)।', [], null, 'collecting');
     }
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function stepDistrict(ChatbotConversation $conversation, string $message, array $data, string $channel): array
     {
         [$district, $options] = $this->resolveDistrict($message);
@@ -282,7 +282,7 @@ class KeywordAssistant
         return $this->result('“'.$message.'” নামে জেলা পেলাম না। জেলার নাম ঠিক করে আবার লিখুন (যেমন: ঢাকা, চট্টগ্রাম)।', [], null, 'collecting');
     }
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function stepDistrictPick(ChatbotConversation $conversation, string $message, array $data, string $channel): array
     {
         $options = (array) ($data['district_options'] ?? []);
@@ -297,7 +297,7 @@ class KeywordAssistant
         return $this->afterDistrict($conversation, $data, $channel);
     }
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function afterDistrict(ChatbotConversation $conversation, array $data, string $channel): array
     {
         if (($data['flow'] ?? 'order') === 'quote') {
@@ -336,7 +336,7 @@ class KeywordAssistant
         return $this->result($summary, $product ? [$product] : [], null, 'collecting');
     }
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function stepConfirm(ChatbotConversation $conversation, string $message, Request $request, array $data, string $channel): array
     {
         $lower = mb_strtolower($message);
@@ -358,7 +358,7 @@ class KeywordAssistant
 
     // ---- placing the order ---------------------------------------------------
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function placeOrder(ChatbotConversation $conversation, Request $request, array $data, string $channel): array
     {
         // One random nonce per order-collection attempt (see startCollecting):
@@ -402,7 +402,7 @@ class KeywordAssistant
         return $this->result(ChatbotService::orderErrorMessage($status), [], null, 'idle');
     }
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function handleOtp(ChatbotConversation $conversation, string $message, Request $request, array $data, string $channel): array
     {
         $lower = mb_strtolower($message);
@@ -458,7 +458,7 @@ class KeywordAssistant
 
     // ---- product search ------------------------------------------------------
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function search(ChatbotConversation $conversation, string $message, string $channel): array
     {
         [$status, $found] = $this->shop->products(['q' => $message, 'page' => 1]);
@@ -478,7 +478,7 @@ class KeywordAssistant
 
     // ---- helpers -------------------------------------------------------------
 
-    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string}>, order: array|null, state: string} */
+    /** @return array{reply: string, products: list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>, order: array|null, state: string} */
     private function startCollecting(ChatbotConversation $conversation, string $flow, string $ask, string $channel): array
     {
         // Fresh nonce per collection attempt: the idempotency key in
@@ -494,7 +494,7 @@ class KeywordAssistant
         $conversation->update(['state' => $state, 'state_data' => $data === [] ? null : $data]);
     }
 
-    /** @param  list<array{slug: string, name: string, price: string, url: string}>  $products */
+    /** @param  list<array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}>  $products */
     private function result(string $reply, array $products, ?array $order, string $state): array
     {
         return ['reply' => $reply, 'products' => $products, 'order' => $order, 'state' => $state];
@@ -633,10 +633,12 @@ class KeywordAssistant
             'name' => (string) ($p['name'] ?? ''),
             'price' => '৳'.number_format((float) ($p['price'] ?? 0), 0),
             'url' => (string) ($p['url'] ?? ''),
+            'image' => (string) ($p['image'] ?? ''),
+            'in_stock' => (bool) ($p['in_stock'] ?? true),
         ], $products);
     }
 
-    /** @return array{slug: string, name: string, price: string, url: string}|null */
+    /** @return array{slug: string, name: string, price: string, url: string, image: string, in_stock: bool}|null */
     private function productSummary(string $slug): ?array
     {
         [$status, $found] = $this->shop->show($slug);
