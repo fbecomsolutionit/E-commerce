@@ -156,6 +156,39 @@ return [
         'number_prefix' => env('ORDER_NUMBER_PREFIX', 'HS'),
     ],
 
+    // Storefront AI chatbot (text chat + voice call). The brain is an
+    // OpenAI-compatible chat API — by default the free Groq Cloud plan
+    // (console.groq.com, no card): base URL https://api.groq.com/openai/v1,
+    // model openai/gpt-oss-20b. Free limits (Dec 2026): 10 requests/min,
+    // 100/day, 200K tokens/day — the bot falls back to keyword answers when
+    // they run out. Voice uses the browser's own speech recognition and
+    // speech synthesis by default (free, no key); the same Groq key is the
+    // Whisper fallback for browsers without it. The master toggle
+    // (chatbot.enabled) hides the whole widget until the owner turns it on.
+    'chatbot' => [
+        'enabled' => env('HELLOSQUARE_CHATBOT_ENABLED', false),
+        'text_enabled' => env('HELLOSQUARE_CHATBOT_TEXT_ENABLED', true),
+        'voice_enabled' => env('HELLOSQUARE_CHATBOT_VOICE_ENABLED', false),
+        'name' => env('HELLOSQUARE_CHATBOT_NAME'),           // default: shop name + " সহকারী"
+        'greeting' => env('HELLOSQUARE_CHATBOT_GREETING'),   // default greeting built from the name
+        'tone' => env('HELLOSQUARE_CHATBOT_TONE', 'warm'),   // warm | formal | playful
+        'base_url' => env('HELLOSQUARE_CHATBOT_BASE_URL', 'https://api.groq.com/openai/v1'),
+        'model' => env('HELLOSQUARE_CHATBOT_MODEL', 'openai/gpt-oss-20b'), // stronger free option: openai/gpt-oss-120b
+        'api_key' => env('HELLOSQUARE_CHATBOT_API_KEY'),
+        'stt_url' => env('HELLOSQUARE_CHATBOT_STT_URL'),     // default: same as base_url
+        'stt_api_key' => env('HELLOSQUARE_CHATBOT_STT_API_KEY'), // default: same as api_key
+        'stt_model' => env('HELLOSQUARE_CHATBOT_STT_MODEL', 'whisper-large-v3-turbo'),
+        'tts_provider' => env('HELLOSQUARE_CHATBOT_TTS_PROVIDER', 'browser'), // browser | server
+        'tts_url' => env('HELLOSQUARE_CHATBOT_TTS_URL'),     // default: same as base_url
+        'tts_api_key' => env('HELLOSQUARE_CHATBOT_TTS_API_KEY'), // default: same as api_key
+        'tts_model' => env('HELLOSQUARE_CHATBOT_TTS_MODEL', 'tts-1'),
+        'tts_voice' => env('HELLOSQUARE_CHATBOT_TTS_VOICE'),
+        'tts_rate' => env('HELLOSQUARE_CHATBOT_TTS_RATE', 1),
+        'tts_pitch' => env('HELLOSQUARE_CHATBOT_TTS_PITCH', 1),
+        'daily_limit_per_customer' => env('HELLOSQUARE_CHATBOT_DAILY_LIMIT', 20),
+        'monthly_limit' => env('HELLOSQUARE_CHATBOT_MONTHLY_LIMIT', 1000),
+    ],
+
     // Values from .env that override settings saved in the admin panel.
     // Format: 'group.key' => env('ENV_VAR'). Integrations add their keys here.
     'overrides' => [
@@ -199,6 +232,14 @@ return [
         'ai.api_key' => env('AI_API_KEY'),
         'ai.model' => env('AI_MODEL'),
         'ai.base_url' => env('AI_BASE_URL'),
+        'chatbot.api_key' => env('HELLOSQUARE_CHATBOT_API_KEY'),
+        'chatbot.base_url' => env('HELLOSQUARE_CHATBOT_BASE_URL'),
+        'chatbot.model' => env('HELLOSQUARE_CHATBOT_MODEL'),
+        'chatbot.stt_url' => env('HELLOSQUARE_CHATBOT_STT_URL'),
+        'chatbot.stt_api_key' => env('HELLOSQUARE_CHATBOT_STT_API_KEY'),
+        'chatbot.tts_url' => env('HELLOSQUARE_CHATBOT_TTS_URL'),
+        'chatbot.tts_api_key' => env('HELLOSQUARE_CHATBOT_TTS_API_KEY'),
+        'chatbot.tts_voice' => env('HELLOSQUARE_CHATBOT_TTS_VOICE'),
     ],
 
     // Data retention (days). Personal data in incomplete checkouts is deleted

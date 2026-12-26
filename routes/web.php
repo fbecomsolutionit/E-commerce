@@ -5,6 +5,7 @@ use App\Domain\Customers\CustomerAccounts;
 use App\Domain\Settings\SiteSettings;
 use App\Domain\Updates\UpdateState;
 use App\Http\Controllers\Storefront\CategoryController;
+use App\Http\Controllers\Storefront\ChatbotController;
 use App\Http\Controllers\Storefront\DemoPaymentController;
 use App\Http\Controllers\Storefront\GoogleSignInController;
 use App\Http\Controllers\Storefront\HomeController;
@@ -81,6 +82,11 @@ Route::view('/track-order', 'storefront.track')->middleware('throttle:60,1')->na
 Route::get('/order/{order}/thank-you', [OrderController::class, 'thanks'])->middleware('throttle:30,1')->name('orders.thanks');
 Route::get('/landing/{landingPage}', [LandingController::class, 'show'])->name('landing.show');
 Route::get('/order/{order}/pay', fn (string $order) => view('storefront.pay', ['orderNumber' => $order, 'key' => (string) request('key')]))->middleware('throttle:30,1')->name('orders.pay');
+
+// Storefront AI chatbot (text chat + voice call). Session-based, no login.
+// Answers 503 while the widget is off in Settings → Chatbot.
+Route::post('/chatbot/message', [ChatbotController::class, 'message'])->middleware('throttle:60,1')->name('chatbot.message');
+Route::post('/chatbot/voice/message', [ChatbotController::class, 'voiceMessage'])->middleware('throttle:30,1')->name('chatbot.voice.message');
 
 // Demo payment gateway page (demo mode only)
 Route::get('/pay/demo/{attempt}', [DemoPaymentController::class, 'show'])->name('payments.mock');

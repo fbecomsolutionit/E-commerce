@@ -19,6 +19,9 @@ $task = static fn (string $command): Event|CallbackEvent => function_exists('pro
 
 // Keeps Laravel's speed caches fresh (first run after setup, and after .env or the code changes).
 $task('hellosquare:warm')->everyMinute()->withoutOverlapping(5);
+// Chatbot: rebuild the shop-knowledge snapshot (products, prices, stock, pages, owner Q&A)
+// so the agent's answers stay current without manual work. No model is retrained.
+$task('hellosquare:chatbot-sync')->hourly()->withoutOverlapping();
 $task('hellosquare:prune')->hourly()->withoutOverlapping();
 $task('hellosquare:sync-shipments')->everyThirtyMinutes()->withoutOverlapping();
 $task('hellosquare:reconcile-payments')->everyTenMinutes()->withoutOverlapping();

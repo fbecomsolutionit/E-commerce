@@ -447,6 +447,7 @@
 @endif
 <x-order-popup />
 <livewire:storefront.cart-drawer />
+<livewire:storefront.chatbot />
 
 {{-- Always load Livewire + Alpine: buttons, menus and carousels use Alpine even on pages without a Livewire component. --}}
 @livewireScripts

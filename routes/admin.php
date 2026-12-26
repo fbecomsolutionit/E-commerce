@@ -173,6 +173,12 @@ Route::livewire('/content/banners', Admin\Content\Banners::class)
 Route::livewire('/questions', Admin\Questions\Index::class)
     ->middleware('can:'.P::ManageQuestions->value)
     ->name('questions.index');
+Route::livewire('/chatbot-conversations', Admin\Chatbot\Conversations::class)
+    ->middleware('can:'.P::ManageCustomers->value)
+    ->name('chatbot.conversations');
+Route::livewire('/chatbot-knowledge', Admin\Chatbot\Knowledge::class)
+    ->middleware('can:'.P::ManageSettings->value)
+    ->name('chatbot.knowledge');
 
 Route::livewire('/reviews', Admin\Reviews\Index::class)
     ->middleware('can:'.P::ManageReviews->value)

@@ -24,6 +24,7 @@
             ['label' => 'Carts & wishlists', 'icon' => 'heart', 'route' => 'admin.customers.carts', 'can' => P::ManageCustomers],
             ['label' => 'Reviews', 'icon' => 'star', 'route' => 'admin.reviews.index', 'can' => P::ManageReviews, 'badge' => 'reviews'],
             ['label' => 'Product questions', 'icon' => 'question', 'route' => 'admin.questions.index', 'can' => P::ManageQuestions, 'badge' => 'questions'],
+            ['label' => 'Chatbot chats', 'icon' => 'chat', 'route' => 'admin.chatbot.conversations', 'can' => P::ManageCustomers],
         ]],
         ['label' => 'Marketing', 'items' => [
             ['label' => 'Landing pages', 'icon' => 'file', 'route' => 'admin.landing.index', 'match' => 'admin.landing.*', 'can' => P::ManageLandingPages],
@@ -58,6 +59,7 @@
             ['label' => 'Telegram', 'route' => 'admin.settings.telegram', 'can' => P::ManageSms],
             ['label' => 'Customer sign-in', 'route' => 'admin.settings.sign-in', 'can' => P::ManageSettings],
             ['label' => 'AI assistant', 'route' => 'admin.settings.ai', 'can' => P::ManageSettings],
+            ['label' => 'Chatbot knowledge', 'route' => 'admin.chatbot.knowledge', 'can' => P::ManageSettings],
             ['label' => 'Tracking & pixels', 'route' => 'admin.settings.tracking', 'can' => P::ManageTracking],
             ['label' => 'Updates', 'route' => 'admin.updates', 'can' => P::ManageUpdates],
         ]],

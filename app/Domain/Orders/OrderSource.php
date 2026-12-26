@@ -45,7 +45,7 @@ class OrderSource
         if ($order->source === 'agent' || is_array($agent)) {
             $name = is_array($agent) && is_string($agent['name'] ?? null) && $agent['name'] !== '' ? $agent['name'] : 'AI agent';
             $via = match (is_array($agent) ? ($agent['via'] ?? '') : '') {
-                'mcp' => 'MCP connector', 'browser' => 'agent browser', default => 'ordering API'
+                'mcp' => 'MCP connector', 'browser' => 'agent browser', 'chatbot' => 'shop chatbot', default => 'ordering API'
             };
             $label = $name === 'AI agent' ? 'AI agent' : 'AI agent · '.$name;
 

@@ -52,6 +52,92 @@
                         @if ($testResult)<div class="banner-note" role="status">{{ $testResult }}</div>@endif
                     </x-admin.settings-card>
                 @endif
+
+                {{-- Storefront chatbot: text chat + voice call widget. --}}
+                <x-admin.settings-card title="Chatbot (storefront chat + voice call)">
+                    <x-admin.settings-switch label="Widget on / off" help="Master toggle. Off hides the chat and call buttons everywhere and disables the chat/voice endpoints." wire:model="chatbotEnabled" />
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px">
+                        <x-admin.settings-switch label="Text chat" wire:model="chatbotTextEnabled" />
+                        <x-admin.settings-switch label="Voice call" wire:model="chatbotVoiceEnabled" />
+                    </div>
+                    <x-admin.settings-field label="Agent name" for="cb-name" error="chatbotName" :help="'Empty = '.$defaultChatbotName.'. The agent introduces itself by this name.'">
+                        <input id="cb-name" class="input" type="text" wire:model="chatbotName" maxlength="60" placeholder="{{ $defaultChatbotName }}">
+                    </x-admin.settings-field>
+                    <x-admin.settings-field label="Greeting" for="cb-greeting" error="chatbotGreeting" help="First message in the chat. Empty = built-in greeting.">
+                        <textarea id="cb-greeting" class="input" rows="2" wire:model="chatbotGreeting" maxlength="300"></textarea>
+                    </x-admin.settings-field>
+                    <x-admin.settings-field label="Tone" for="cb-tone" error="chatbotTone">
+                        <select id="cb-tone" class="input" wire:model="chatbotTone">
+                            <option value="warm">Warm — friendly, like a helpful shopkeeper</option>
+                            <option value="formal">Formal</option>
+                            <option value="playful">Playful</option>
+                        </select>
+                    </x-admin.settings-field>
+                    <x-admin.settings-field label="API key (free Groq)" for="cb-key" error="chatbotApiKey" help="Sign up free at console.groq.com (no card) and paste the key here.">
+                        <input id="cb-key" class="input" type="password" wire:model="chatbotApiKey" autocomplete="off" placeholder="{{ $chatbotKeySaved ? '•••••••• saved — type to replace' : '' }}">
+                    </x-admin.settings-field>
+                    @if ($chatbotKeySaved)<div><button type="button" wire:click="removeChatbotKey('api')" wire:confirm="Remove the saved chatbot key? The bot will fall back to keyword answers." class="btn btn-danger btn-sm">Remove saved key</button></div>@endif
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px">
+                        <x-admin.settings-field label="Model" for="cb-model" error="chatbotModel" help="Free: openai/gpt-oss-20b. Stronger free option: openai/gpt-oss-120b.">
+                            <input id="cb-model" class="input" type="text" wire:model="chatbotModel">
+                        </x-admin.settings-field>
+                        <x-admin.settings-field label="API address" for="cb-base" error="chatbotBaseUrl" help="OpenAI-compatible endpoint. Change it to use another provider.">
+                            <input id="cb-base" class="input" type="url" wire:model="chatbotBaseUrl">
+                        </x-admin.settings-field>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px">
+                        <x-admin.settings-field label="Chat messages per customer per day" for="cb-daily" error="chatbotDailyLimit">
+                            <input id="cb-daily" class="input" type="text" inputmode="numeric" wire:model="chatbotDailyLimit">
+                        </x-admin.settings-field>
+                        <x-admin.settings-field label="Maximum AI answers per month" for="cb-limit" error="chatbotMonthlyLimit" :help="'0 = no limit. Used this month: '.$chatbotCalls.' of '.$chatbotMonthlyLimit.'. Groq’s free cap (100/day) binds first.'">
+                            <input id="cb-limit" class="input" type="number" min="0" wire:model="chatbotMonthlyLimit">
+                        </x-admin.settings-field>
+                    </div>
+                    <p class="help">Without a key the bot still works: it answers from your catalogue and settings with keyword replies and can take cash-on-delivery orders. With a key it answers in natural Bangla and can also sell by voice. The widget always shows an “AI সহকারী” label — customers are never tricked into thinking it is a real person. Read the chats in <a href="{{ route('admin.chatbot.conversations') }}">Chatbot chats</a> and teach it new answers in <a href="{{ route('admin.chatbot.knowledge') }}">Chatbot knowledge</a>.</p>
+                </x-admin.settings-card>
+
+                <x-admin.settings-card title="Voice call">
+                    <p class="help">Browser voice: the customer taps the phone button, speaks, and the browser listens and answers out loud. No telephone line — a microphone is needed. Listening and speaking use the browser itself (free, no key); the Groq key below is only the fallback for browsers without speech recognition.</p>
+                    <x-admin.settings-field label="Speech-to-text address" for="cb-stt-url" error="chatbotSttUrl" help="Empty = same as the chat API address.">
+                        <input id="cb-stt-url" class="input" type="url" wire:model="chatbotSttUrl" placeholder="https://api.groq.com/openai/v1">
+                    </x-admin.settings-field>
+                    <x-admin.settings-field label="Speech-to-text key" for="cb-stt-key" error="chatbotSttApiKey" help="Empty = same as the chat API key.">
+                        <input id="cb-stt-key" class="input" type="password" wire:model="chatbotSttApiKey" autocomplete="off" placeholder="{{ $chatbotSttKeySaved ? '•••••••• saved — type to replace' : '' }}">
+                    </x-admin.settings-field>
+                    @if ($chatbotSttKeySaved)<div><button type="button" wire:click="removeChatbotKey('stt')" wire:confirm="Remove the saved speech-to-text key?" class="btn btn-danger btn-sm">Remove saved key</button></div>@endif
+                    <x-admin.settings-field label="Speech-to-text model" for="cb-stt-model" error="chatbotSttModel">
+                        <input id="cb-stt-model" class="input" type="text" wire:model="chatbotSttModel">
+                    </x-admin.settings-field>
+                    <x-admin.settings-field label="Voice answers" for="cb-tts-provider" error="chatbotTtsProvider">
+                        <select id="cb-tts-provider" class="input" wire:model="chatbotTtsProvider">
+                            <option value="browser">Browser voice (free, no key)</option>
+                            <option value="server">Server text-to-speech endpoint</option>
+                        </select>
+                    </x-admin.settings-field>
+                    @if ($chatbotTtsProvider === 'server')
+                        <x-admin.settings-field label="Text-to-speech address" for="cb-tts-url" error="chatbotTtsUrl">
+                            <input id="cb-tts-url" class="input" type="url" wire:model="chatbotTtsUrl">
+                        </x-admin.settings-field>
+                        <x-admin.settings-field label="Text-to-speech key" for="cb-tts-key" error="chatbotTtsApiKey" help="Empty = same as the chat API key.">
+                            <input id="cb-tts-key" class="input" type="password" wire:model="chatbotTtsApiKey" autocomplete="off" placeholder="{{ $chatbotTtsKeySaved ? '•••••••• saved — type to replace' : '' }}">
+                        </x-admin.settings-field>
+                        @if ($chatbotTtsKeySaved)<div><button type="button" wire:click="removeChatbotKey('tts')" wire:confirm="Remove the saved text-to-speech key?" class="btn btn-danger btn-sm">Remove saved key</button></div>@endif
+                        <x-admin.settings-field label="Text-to-speech model" for="cb-tts-model" error="chatbotTtsModel">
+                            <input id="cb-tts-model" class="input" type="text" wire:model="chatbotTtsModel">
+                        </x-admin.settings-field>
+                    @endif
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px">
+                        <x-admin.settings-field label="Voice" for="cb-tts-voice" error="chatbotTtsVoice" help="Browser voice name (partial match) or server voice id. Empty = browser default.">
+                            <input id="cb-tts-voice" class="input" type="text" wire:model="chatbotTtsVoice">
+                        </x-admin.settings-field>
+                        <x-admin.settings-field label="Speaking rate" for="cb-tts-rate" error="chatbotTtsRate" help="0.5–2. 1 = normal.">
+                            <input id="cb-tts-rate" class="input" type="text" inputmode="decimal" wire:model="chatbotTtsRate">
+                        </x-admin.settings-field>
+                        <x-admin.settings-field label="Pitch" for="cb-tts-pitch" error="chatbotTtsPitch" help="0–2. 1 = normal.">
+                            <input id="cb-tts-pitch" class="input" type="text" inputmode="decimal" wire:model="chatbotTtsPitch">
+                        </x-admin.settings-field>
+                    </div>
+                </x-admin.settings-card>
             </div>
 
             <div style="flex:0 1 340px;min-width:0;display:flex;flex-direction:column;gap:20px">

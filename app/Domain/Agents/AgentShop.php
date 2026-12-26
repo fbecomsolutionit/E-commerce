@@ -173,11 +173,17 @@ class AgentShop
     /**
      * Place a cash-on-delivery order for a person.
      *
+     * Note on the fraud check: when RiskEngine asks for an OTP, this returns
+     * 202 verification_required and the caller must ask the customer for the
+     * 6-digit SMS code and call verify() — the storefront chatbot does exactly
+     * that inside the chat (see App\Domain\Chatbot\ChatbotService).
+     *
      * @param  array<string, mixed>  $in  items, customer{name, phone, address, district_id, thana_id, email, note}, customer_confirmed
      * @param  array{name: string, via: string}  $agent
+     * @param  string  $source  orders.source: 'agent' for the Agent API / MCP, 'chatbot' for the storefront chatbot
      * @return array{0: int, 1: array<string, mixed>}
      */
-    public function order(array $in, array $agent, Request $request, ?string $idempotencyKey): array
+    public function order(array $in, array $agent, Request $request, ?string $idempotencyKey, string $source = 'agent'): array
     {
         if (! self::ordersEnabled()) {
             return [403, ['error' => 'ordering_off', 'message' => 'This shop does not take orders from agents. Send the person to the product page.', 'shop_url' => url('/')]];
@@ -272,7 +278,7 @@ class AgentShop
                 email: filled($customer['email'] ?? null) ? trim((string) $customer['email']) : null,
                 note: filled($customer['note'] ?? null) ? trim((string) $customer['note']) : null,
                 paymentMethod: 'cod',
-                source: 'agent',
+                source: $source,
                 // No browser behind this order: only who placed it is kept (shown in Admin → Orders).
                 trackingContext: ['agent' => $agent],
                 riskScore: $risk->score,
