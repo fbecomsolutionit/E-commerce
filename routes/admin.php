@@ -61,6 +61,9 @@ Route::post('/media/videos', [LandingVideoController::class, 'store'])
 Route::livewire('/reports/profit', Admin\Reports\Profit::class)
     ->middleware('can:'.P::ViewProfit->value)
     ->name('reports.profit');
+Route::livewire('/reports', Admin\Reports\Index::class)
+    ->middleware('can:'.P::ViewReports->value)
+    ->name('reports.index');
 Route::livewire('/expenses', Admin\Reports\Expenses::class)
     ->middleware('can:'.P::ManageExpenses->value)
     ->name('expenses.index');

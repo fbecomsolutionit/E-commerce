@@ -16,6 +16,7 @@
             ['label' => 'Media library', 'icon' => 'image', 'route' => 'admin.media.index', 'can' => P::ManageMedia],
         ]],
         ['label' => 'Accounts', 'items' => [
+            ['label' => 'Reports', 'icon' => 'chart', 'route' => 'admin.reports.index', 'can' => P::ViewReports],
             ['label' => 'Profit report', 'icon' => 'chart', 'route' => 'admin.reports.profit', 'can' => P::ViewProfit],
             ['label' => 'Expenses', 'icon' => 'wallet', 'route' => 'admin.expenses.index', 'can' => P::ManageExpenses],
         ]],

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Domain\Reports\StoreVisitEvents;
 use App\Domain\Reports\StoreVisits;
 use Closure;
 use Illuminate\Http\Request;
@@ -37,7 +38,12 @@ class CountStoreVisit
                 $visitor = StoreVisits::newVisitorId();
                 $response->headers->setCookie(Cookie::make(StoreVisits::COOKIE, StoreVisits::cookieValue($visitor), $minutesLeft, httpOnly: true, sameSite: 'lax'));
             }
-            StoreVisits::page($visitor, StoreVisits::isFromAds($request));
+            $fromAds = StoreVisits::isFromAds($request);
+            StoreVisits::page($visitor, $fromAds);
+            // Per-page activity for the admin Reports page (anonymous; same
+            // visitor id, no IP or full user agent). Skips a repeat of the same
+            // page within a minute, so refreshes do not flood the table.
+            StoreVisitEvents::record($visitor, $request, $fromAds, self::pageTitle($response));
         } catch (\Throwable $e) {
             report($e); // never break a page because of the counter
         }
@@ -82,5 +88,24 @@ class CountStoreVisit
         $userAgent = trim((string) $userAgent);
 
         return $userAgent === '' || preg_match(self::BOTS, $userAgent) === 1;
+    }
+
+    /** The page <title>, cheaply: one scan of the rendered HTML, or null. */
+    private static function pageTitle(Response $response): ?string
+    {
+        try {
+            if (! method_exists($response, 'getContent')) {
+                return null;
+            }
+            $content = $response->getContent();
+            if (! is_string($content) || ! preg_match('/<title[^>]*>(.*?)<\/title>/is', $content, $m)) {
+                return null;
+            }
+            $title = trim(html_entity_decode(strip_tags($m[1]), ENT_QUOTES, 'UTF-8'));
+
+            return $title === '' ? null : mb_substr($title, 0, 120);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

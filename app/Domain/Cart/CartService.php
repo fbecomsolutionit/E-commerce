@@ -8,6 +8,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Customers\CustomerAccounts;
 use App\Domain\Landing\LandingOffers;
+use App\Domain\Reports\StoreDailyCounts;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
@@ -73,7 +74,7 @@ class CartService
             $cart->forceFill(['customer_id' => $customer->id])->save();
         }
 
-        return DB::transaction(function () use ($cart, $product, $variant, $quantity, $landingPageId) {
+        $item = DB::transaction(function () use ($cart, $product, $variant, $quantity, $landingPageId) {
             $item = CartItem::query()->where('cart_id', $cart->id)
                 ->where('product_id', $product->id)
                 ->where('product_variant_id', $variant?->id)
@@ -101,6 +102,12 @@ class CartService
                 'landing_page_id' => $landingPageId,
             ]);
         });
+
+        // One add-to-cart tap, for the admin Reports page (daily counter only;
+        // "Buy now" also adds to the cart first, so it counts too).
+        StoreDailyCounts::increment('add_to_cart');
+
+        return $item;
     }
 
     /** Set an exact quantity (0 removes). Only lines of the visitor's own cart can be changed. */

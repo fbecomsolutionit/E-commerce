@@ -56,6 +56,12 @@ class Prune extends Command
         // Dashboard visitor rows (random daily ids, no personal data): a bit over a year is enough.
         DB::table('store_visits')->where('day', '<', now()->subDays(400)->toDateString())->delete();
 
+        // Per-page visitor activity (anonymous): 30 days is enough to see patterns.
+        DB::table('store_visit_events')->where('created_at', '<', now()->subDays(30))->delete();
+
+        // Daily shop counters (add-to-cart taps): same 400 days as the visitor rows.
+        DB::table('store_daily_counts')->where('day', '<', now()->subDays(400)->toDateString())->delete();
+
         $this->components->info("Abandoned: {$abandoned}. Deleted — checkouts: {$checkouts}, OTP codes: {$otp}, risk checks: {$risk}, SMS log: {$sms}, courier records: {$courier}.");
 
         return self::SUCCESS;
