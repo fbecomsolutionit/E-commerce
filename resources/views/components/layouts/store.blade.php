@@ -394,7 +394,7 @@
 {{-- Floating cart (right edge) --}}
 @if (\App\Domain\Content\ShopLayoutOptions::button('floating_cart'))
 <a href="{{ route('cart') }}" x-on:click.prevent="$dispatch('open-cart')" x-data="{ count: {{ $cartCount }}, total: @js($cartTotal) }" x-on:cart-updated.window="count = $event.detail.count; if ($event.detail.subtotal) total = $event.detail.subtotal"
-   data-kb-hide class="fixed top-1/2 right-0 z-30 {{ $phoneMinimal ? 'hidden md:block' : 'block' }} w-[71px] -translate-y-1/2 overflow-hidden rounded-l-md text-center shadow-[0_12px_24px_rgba(34,87,122,.24)] lg:w-[66px]" aria-label="{{ __('Cart') }}">
+   data-kb-hide data-floating-cart class="fixed top-1/2 right-0 z-30 {{ $phoneMinimal ? 'hidden md:block' : 'block' }} w-[71px] -translate-y-1/2 overflow-hidden rounded-l-md text-center shadow-[0_12px_24px_rgba(34,87,122,.24)] lg:w-[66px]" aria-label="{{ __('Cart') }}">
     <span class="block bg-accent px-1 pt-2 pb-1.5 text-white">
         <x-icon name="bag" class="mx-auto size-5 lg:size-6" />
         <span class="mt-1 block text-[12px] lg:text-[11px]"><span x-text="count">{{ $cartCount }}</span> {{ __('Items') }}</span>
@@ -407,7 +407,7 @@
 @if (\App\Domain\Content\ShopLayoutOptions::button('back_to_top'))
 <button type="button" x-data="{ show: false }" x-on:scroll.window.throttle.200ms="show = window.scrollY > 600" x-show="show" x-cloak x-transition
         x-on:click="window.scrollTo({ top: 0, behavior: 'smooth' })"
-        data-kb-hide class="fixed right-5 bottom-36 z-30 grid size-10 place-items-center rounded-full bg-accent text-white shadow-lg ring-4 ring-accent/20 md:bottom-24" aria-label="{{ __('Back to top') }}">
+        data-kb-hide class="fixed right-5 bottom-[268px] z-30 grid size-10 place-items-center rounded-full bg-accent text-white shadow-lg ring-4 ring-accent/20 lg:bottom-[220px]" aria-label="{{ __('Back to top') }}">
     <x-icon name="chevron-up" class="size-5 stroke-2" />
 </button>
 @endif

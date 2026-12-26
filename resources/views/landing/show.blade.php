@@ -82,10 +82,12 @@
     <x-attribution class="mt-1 text-stone-400" />
 </footer>
 
+@if (settings('storefront.show_landing_order_bar', true))
 <div data-kb-hide class="glass-nav fixed inset-x-0 bottom-0 z-30 flex gap-2 p-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:hidden">
     @if ($phone)<a href="tel:{{ $phone }}" class="hs-btn-secondary px-4" aria-label="{{ __('Call') }}"><x-icon name="phone" class="size-5" /></a>@endif
     <a href="#order" class="flex-1 rounded-xl bg-accent py-3 text-center text-base font-bold text-white">{{ $buttonText }}</a>
 </div>
+@endif
 
 @if ($builder)
     {{-- Builder preview: click a block to edit it; the builder asks to scroll to the chosen block. --}}

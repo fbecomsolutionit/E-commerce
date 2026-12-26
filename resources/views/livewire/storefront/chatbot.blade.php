@@ -16,13 +16,13 @@
             <div class="fixed right-4 bottom-36 z-40 flex flex-col gap-3 lg:bottom-24">
                 @if ($textEnabled)
                     <button type="button" @click="openChat = !openChat; openCall = false" :aria-expanded="openChat" aria-label="{{ __('Chat with us') }}"
-                        class="flex size-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600">
+                        class="flex size-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg ring-4 ring-white/70 hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600">
                         <x-icon name="chat" class="size-6" />
                     </button>
                 @endif
                 @if ($voiceEnabled)
                     <button type="button" @click="openCall = !openCall; openChat = false" :aria-expanded="openCall" aria-label="{{ __('Call the AI assistant') }}"
-                        class="flex size-12 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+                        class="flex size-12 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg ring-4 ring-white/70 hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
                         <x-icon name="phone" class="size-6" />
                     </button>
                 @endif
@@ -31,7 +31,7 @@
             {{-- Text chat panel --}}
             @if ($textEnabled)
                 <div x-show="openChat" x-cloak
-                    class="fixed right-4 bottom-52 z-40 flex h-[min(480px,70vh)] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl lg:bottom-40">
+                    class="glass-card fixed right-4 bottom-52 z-40 flex h-[min(480px,70vh,calc(100dvh-220px))] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden lg:bottom-40 lg:h-[min(480px,70vh,calc(100dvh-172px))]">
                     <div class="flex items-center justify-between gap-2 bg-brand-600 px-4 py-3 text-white">
                         <div class="min-w-0">
                             <p class="truncate text-sm font-semibold">{{ $agentName }}</p>
@@ -73,8 +73,8 @@
 
                     <div class="border-t border-stone-100 px-3 pt-2">
                         <div class="flex gap-2 overflow-x-auto pb-2">
-                            <button type="button" wire:click="quickReply('ডেলিভারি চার্জ কত?')" class="shrink-0 rounded-full border border-stone-200 px-3 py-1 text-xs text-stone-700 hover:bg-stone-100">ডেলিভারি চার্জ কত?</button>
-                            <button type="button" wire:click="quickReply('অর্ডার করতে চাই')" class="shrink-0 rounded-full border border-stone-200 px-3 py-1 text-xs text-stone-700 hover:bg-stone-100">অর্ডার করতে চাই</button>
+                            <button type="button" wire:click="quickReply('ডেলিভারি চার্জ কত?')" class="glass-chip shrink-0 px-3 py-1 text-xs text-stone-700 hover:bg-white/90">ডেলিভারি চার্জ কত?</button>
+                            <button type="button" wire:click="quickReply('অর্ডার করতে চাই')" class="glass-chip shrink-0 px-3 py-1 text-xs text-stone-700 hover:bg-white/90">অর্ডার করতে চাই</button>
                         </div>
                         <form wire:submit="send" class="flex gap-2 pb-3">
                             <label for="chatbot-input" class="sr-only">{{ __('Write your message') }}</label>
@@ -90,7 +90,7 @@
             {{-- Voice call panel (browser voice, not a telephone call) --}}
             @if ($voiceEnabled)
                 <div x-show="openCall" x-cloak
-                    class="fixed right-4 bottom-52 z-40 flex h-[min(480px,70vh)] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl lg:bottom-40">
+                    class="glass-card fixed right-4 bottom-52 z-40 flex h-[min(480px,70vh,calc(100dvh-220px))] w-[calc(100vw-2rem)] max-w-sm flex-col overflow-hidden lg:bottom-40 lg:h-[min(480px,70vh,calc(100dvh-172px))]">
                     <div class="flex items-center justify-between gap-2 bg-emerald-600 px-4 py-3 text-white">
                         <div class="min-w-0">
                             <p class="truncate text-sm font-semibold">{{ $agentName }} · {{ __('Voice call') }}</p>

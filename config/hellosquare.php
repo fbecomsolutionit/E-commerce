@@ -118,6 +118,8 @@ return [
         'order_popup_enabled' => true,
         'order_popup_interval' => 9,       // seconds between popups (6-30)
         'order_popup_show_product' => true,
+        // Landing pages: the sticky "Order now" bar on phones (Settings → Website widgets).
+        'show_landing_order_bar' => true,
     ],
 
     // Shop open / coming soon and search engines (Settings → Website & domain).

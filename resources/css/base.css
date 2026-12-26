@@ -461,6 +461,12 @@ footer { background: rgb(255 255 255 / .55); -webkit-backdrop-filter: blur(12px)
 @media (pointer: coarse) {
     .glass, .glass-card, .glass-chip, .glass-nav { -webkit-backdrop-filter: blur(8px) saturate(140%); backdrop-filter: blur(8px) saturate(140%); }
 }
+/* Short viewports: the vertically centred floating cart would land on the
+   bottom-right button stack (chatbot buttons + back-to-top, whose top edge
+   is 308px up on phones, 260px on desktop). Park it above the stack instead. */
+@media (max-height: 720px) {
+    a[data-floating-cart] { top: auto; bottom: 324px; translate: none; }
+}
 @media (prefers-reduced-motion: reduce) {
     .hs-btn, .hs-btn-primary, .hs-btn-secondary { transition: none; }
     .hs-btn-primary:hover, .hs-btn-primary:active { transform: none; }

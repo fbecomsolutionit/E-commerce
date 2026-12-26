@@ -189,6 +189,9 @@ Route::livewire('/settings/storefront', Admin\Settings\Storefront::class)
 Route::livewire('/settings/ai', Admin\Settings\Ai::class)
     ->middleware('can:'.P::ManageSettings->value)
     ->name('settings.ai');
+Route::livewire('/settings/widgets', Admin\Settings\Widgets::class)
+    ->middleware('can:'.P::ManageSettings->value)
+    ->name('settings.widgets');
 Route::livewire('/settings/tracking', Admin\Settings\TrackingSettings::class)
     ->middleware('can:'.P::ManageTracking->value)
     ->name('settings.tracking');
