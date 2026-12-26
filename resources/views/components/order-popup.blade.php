@@ -55,7 +55,14 @@
                    background:rgb(6 95 70 / .08);color:#33544a;font-size:15px;line-height:1;cursor:pointer">×</button>
 </div>
 <style>
-    @media (min-width: 1024px) { #mx-order-popup { bottom: 24px; } }
+    @media (min-width: 1024px) {
+        /* Laptop/desktop: small and compact, bottom-left. */
+        #mx-order-popup { bottom: 24px; left: 16px; max-width: 300px !important; padding: 10px 34px 10px 10px !important; gap: 10px !important; }
+        #mx-order-popup #mx-pop-avatar { width: 36px !important; height: 36px !important; font-size: 14px !important; }
+        #mx-order-popup > span:nth-of-type(2) { font-size: 12.5px !important; }
+        #mx-pop-time { font-size: 11px !important; }
+        #mx-pop-close { width: 24px !important; height: 24px !important; }
+    }
     @media (max-width: 1023px) { #mx-order-popup { top: 74px !important; bottom: auto !important; left: 12px !important; right: auto !important; max-width: min(300px, calc(100vw - 24px)) !important; padding: 10px 34px 10px 10px !important; } }
     @media (prefers-reduced-transparency: reduce) { #mx-order-popup { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 </style>
