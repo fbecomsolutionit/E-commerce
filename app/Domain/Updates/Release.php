@@ -2,7 +2,7 @@
 
 namespace App\Domain\Updates;
 
-/** One published HelloSquare version (a GitHub release with a ready-to-run ZIP). */
+/** One published FB Ecom Solution IT version (a GitHub release with a ready-to-run ZIP). */
 final readonly class Release
 {
     public function __construct(
@@ -27,6 +27,6 @@ final readonly class Release
 
     public static function zipName(string $version): string
     {
-        return 'hellosquare-'.$version.'.zip';
+        return 'fbecomsolutionit-'.$version.'.zip';
     }
 }

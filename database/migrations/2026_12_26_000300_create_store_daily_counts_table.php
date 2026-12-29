@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
  * One row per day per counter, for the admin Reports page: small daily totals
  * the shop counts itself, e.g. add-to-cart taps. No visitor data at all — just
  * a date, a key and a number. Rows older than 400 days are deleted by
- * hellosquare:prune, like the store_visits rows.
+ * fbecomsolutionit:prune, like the store_visits rows.
  */
 return new class extends Migration
 {

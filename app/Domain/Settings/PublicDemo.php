@@ -7,7 +7,7 @@ use Livewire\Component;
 
 /**
  * Public demo: a demo shop whose admin login is shown to everyone
- * (APP_MODE=demo and HELLOSQUARE_PUBLIC_DEMO=true).
+ * (APP_MODE=demo and FBECOMSOLUTIONIT_PUBLIC_DEMO=true).
  *
  * Visitors may open every admin page and try products, orders, marketing and content,
  * but actions that could hurt the server or lock other visitors out are refused on the
@@ -21,7 +21,7 @@ class PublicDemo
 
     public const PASSWORD = 'admin';
 
-    public const MESSAGE = 'This is turned off in the public demo. Install HelloSquare on your own server to use it.';
+    public const MESSAGE = 'This is turned off in the public demo. Install FB Ecom Solution IT on your own server to use it.';
 
     /**
      * Admin components whose actions are refused. Their pages still open, so visitors
@@ -67,7 +67,7 @@ class PublicDemo
 
     public static function enabled(): bool
     {
-        return AppMode::isDemo() && (bool) config('hellosquare.public_demo', false);
+        return AppMode::isDemo() && (bool) config('fbecomsolutionit.public_demo', false);
     }
 
     public static function blocksCall(Component $component, string $method): bool

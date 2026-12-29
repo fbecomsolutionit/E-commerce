@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schedule;
 
 /*
 | Scheduled tasks. The server runs ONE cron line every minute:
-|   * * * * * cd /var/www/hellosquare && php artisan schedule:run >> /dev/null 2>&1
+|   * * * * * cd /var/www/fbecomsolutionit && php artisan schedule:run >> /dev/null 2>&1
 | (see docs/DEPLOYMENT.md). Keep tasks light — the server has 1 GB RAM.
 |
 | Laravel starts each task as its own program (proc_open). Many shared hosts switch that off, and then
@@ -18,28 +18,28 @@ $task = static fn (string $command): Event|CallbackEvent => function_exists('pro
     : Schedule::call(fn () => Artisan::call($command))->name($command);
 
 // Keeps Laravel's speed caches fresh (first run after setup, and after .env or the code changes).
-$task('hellosquare:warm')->everyMinute()->withoutOverlapping(5);
+$task('fbecomsolutionit:warm')->everyMinute()->withoutOverlapping(5);
 // Chatbot: rebuild the shop-knowledge snapshot (products, prices, stock, pages, owner Q&A)
 // so the agent's answers stay current without manual work. No model is retrained.
-$task('hellosquare:chatbot-sync')->hourly()->withoutOverlapping();
-$task('hellosquare:prune')->hourly()->withoutOverlapping();
-$task('hellosquare:sync-shipments')->everyThirtyMinutes()->withoutOverlapping();
-$task('hellosquare:reconcile-payments')->everyTenMinutes()->withoutOverlapping();
-$task('hellosquare:due-follow-ups')->everyFiveMinutes()->withoutOverlapping();
+$task('fbecomsolutionit:chatbot-sync')->hourly()->withoutOverlapping();
+$task('fbecomsolutionit:prune')->hourly()->withoutOverlapping();
+$task('fbecomsolutionit:sync-shipments')->everyThirtyMinutes()->withoutOverlapping();
+$task('fbecomsolutionit:reconcile-payments')->everyTenMinutes()->withoutOverlapping();
+$task('fbecomsolutionit:due-follow-ups')->everyFiveMinutes()->withoutOverlapping();
 // Promo SMS campaigns (Phase B1): send scheduled campaigns whose time has come.
 $task('sms:send-due-campaigns')->everyFiveMinutes()->withoutOverlapping();
 // EcomDrive (if connected): pick up any order status change the webhook missed.
-$task('hellosquare:order-sync-catch-up')->hourly()->withoutOverlapping();
+$task('fbecomsolutionit:order-sync-catch-up')->hourly()->withoutOverlapping();
 
 // In-app updates: continue a scheduled update every minute; look for new versions once a night
 // (minute spread per shop so not everyone asks GitHub at once). See App\Domain\Updates\Updater.
 // Also in maintenance mode: the update switches that on itself, and its last step switches it off.
-$task('hellosquare:update --work')->everyMinute()->withoutOverlapping(60)->evenInMaintenanceMode();
-$task('hellosquare:update --check --auto')
+$task('fbecomsolutionit:update --work')->everyMinute()->withoutOverlapping(60)->evenInMaintenanceMode();
+$task('fbecomsolutionit:update --check --auto')
     ->dailyAt(sprintf('03:%02d', crc32((string) config('app.key')) % 60))->withoutOverlapping();
 
 // Shared hosting (no always-running worker): send queued SMS, emails and tracking events from cron.
 // Last on purpose: it may use most of the minute.
-if (config('hellosquare.queue_via_cron')) {
+if (config('fbecomsolutionit.queue_via_cron')) {
     $task('queue:work --stop-when-empty --max-time=50 --tries=3')->everyMinute()->withoutOverlapping(2);
 }

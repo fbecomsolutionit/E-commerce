@@ -72,7 +72,7 @@ final class Tracking
     /**
      * Product id used in pixels AND in the catalog feed, so ads can match them:
      * the owner's own SKU when there is one, otherwise "P{product}" / "P{product}-V{variant}".
-     * SKUs HelloSquare made itself are not used, so ids already in an ad catalogue never change.
+     * SKUs FB Ecom Solution IT made itself are not used, so ids already in an ad catalogue never change.
      */
     public static function itemId(?int $productId, ?int $variantId, ?string $sku): string
     {

@@ -1,6 +1,6 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "jahid15/hellosquare",
+    "name": "fbecomsolutionit/e-commerce",
     "type": "project",
     "description": "Open-source Bangladeshi e-commerce starter kit (Laravel 13, Livewire 4, MariaDB) for small VPS servers.",
     "keywords": [

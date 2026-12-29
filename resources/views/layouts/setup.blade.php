@@ -1,6 +1,6 @@
 {{--
     Web setup page (shared hosting). No database, settings or brand components here: none exist
-    yet, so the brand colour is the HelloSquare default. Same kit and light/dark switch as the admin.
+    yet, so the brand colour is the FB Ecom Solution IT default. Same kit and light/dark switch as the admin.
 --}}
 <!DOCTYPE html>
 <html lang="en" class="hs">

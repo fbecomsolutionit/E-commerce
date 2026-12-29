@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  * Anonymous, like StoreVisits: "visitor" is the same random id from the hs_vid
  * cookie that lasts one day. No IP address, no full user agent, no name, phone
  * or email is stored, and referrers keep only the host (never the full URL).
- * Rows older than 30 days are deleted by hellosquare:prune.
+ * Rows older than 30 days are deleted by fbecomsolutionit:prune.
  */
 class StoreVisitEvents
 {

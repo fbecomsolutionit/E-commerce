@@ -2,7 +2,7 @@
     use App\Domain\Support\Money;
     use App\Livewire\Admin\Landing\Index;
     use Illuminate\Support\Facades\Storage;
-    $disk = Storage::disk(config('hellosquare.media_disk'));
+    $disk = Storage::disk(config('fbecomsolutionit.media_disk'));
 @endphp
 <div style="display:flex;flex-direction:column;gap:20px">
     <style>

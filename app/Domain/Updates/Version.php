@@ -2,7 +2,7 @@
 
 namespace App\Domain\Updates;
 
-/** HelloSquare version numbers (MAJOR.MINOR.PATCH). The installed one is in the VERSION file. */
+/** FB Ecom Solution IT version numbers (MAJOR.MINOR.PATCH). The installed one is in the VERSION file. */
 final class Version
 {
     public static function current(?string $root = null): string

@@ -38,7 +38,7 @@ class SecurityHeaders
             $response->headers->set('Content-Security-Policy', $csp);
         }
 
-        if ($request->is(config('hellosquare.admin_path'), config('hellosquare.admin_path').'/*')) {
+        if ($request->is(config('fbecomsolutionit.admin_path'), config('fbecomsolutionit.admin_path').'/*')) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
             $response->headers->set('Cache-Control', 'no-store, private');
         }

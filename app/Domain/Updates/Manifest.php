@@ -7,7 +7,7 @@ use RecursiveIteratorIterator;
 
 /**
  * release-manifest.json lists every file of a release with its SHA-256, so the
- * updater knows which files are HelloSquare's own (safe to replace or remove),
+ * updater knows which files are FB Ecom Solution IT's own (safe to replace or remove),
  * which ones the owner changed by hand, and never touches anything else.
  */
 final class Manifest
@@ -126,7 +126,7 @@ final class Manifest
     }
 
     /**
-     * HelloSquare files changed by hand since the installed release (missing ones too).
+     * FB Ecom Solution IT files changed by hand since the installed release (missing ones too).
      * Packages in vendor/ are skipped unless asked for (thousands of files, never edited by owners).
      *
      * @return list<string>

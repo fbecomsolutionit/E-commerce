@@ -54,7 +54,7 @@ class MediaLibrary
             return;
         }
         $found = [];
-        foreach (array_unique([(string) config('hellosquare.media_disk'), 'public']) as $disk) {
+        foreach (array_unique([(string) config('fbecomsolutionit.media_disk'), 'public']) as $disk) {
             $found += $this->scan($disk);
         }
         $known = MediaFile::query()->get(['id', 'code', 'bytes', 'used_count', 'files'])->keyBy('code');
@@ -145,7 +145,7 @@ class MediaLibrary
     /** @param array<string, string> $files */
     private function register(array $files, string $name, ?int $userId): MediaFile
     {
-        $disk = (string) config('hellosquare.media_disk');
+        $disk = (string) config('fbecomsolutionit.media_disk');
         $path = (string) reset($files);
         $bytes = array_sum(array_map(fn ($f) => Storage::disk($disk)->size($f), $files));
 

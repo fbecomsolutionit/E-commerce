@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
  * is the same random id from the hs_vid cookie that lasts one day (see
  * StoreVisits): no name, phone, IP address or full user agent is stored, and
  * referrers keep only the host, never the full URL. Rows older than 30 days
- * are deleted by hellosquare:prune.
+ * are deleted by fbecomsolutionit:prune.
  */
 return new class extends Migration
 {

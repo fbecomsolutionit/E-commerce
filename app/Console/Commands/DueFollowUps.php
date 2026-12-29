@@ -14,7 +14,7 @@ use Throwable;
  */
 class DueFollowUps extends Command
 {
-    protected $signature = 'hellosquare:due-follow-ups';
+    protected $signature = 'fbecomsolutionit:due-follow-ups';
 
     protected $description = 'Move scheduled orders whose follow-up date has come back to Pending';
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Back up a HelloSquare shop: database + uploaded images + .env.
+#  Back up a FB Ecom Solution IT shop: database + uploaded images + .env.
 #  Runs every night at 03:30 (added by scripts/install.sh) and before each update.
 #  Manual run:  sudo bash scripts/backup.sh
 #

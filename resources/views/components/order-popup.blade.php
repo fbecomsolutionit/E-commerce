@@ -10,7 +10,7 @@
     $mxPopupInterval = max(6, min(30, (int) settings('storefront.order_popup_interval', 9)));
     $mxPopupProduct = (bool) settings('storefront.order_popup_show_product', true);
     $mxOrders = [];
-    if ($mxPopupOn && ! config('hellosquare.setup')) {
+    if ($mxPopupOn && ! config('fbecomsolutionit.setup')) {
         try {
             $mxOrders = cache()->remember('masteryx.order_popup.v2', 300, function () {
                 return \App\Domain\Orders\Models\Order::query()

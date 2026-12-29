@@ -2,7 +2,7 @@
 
 # Admin redesign (2026-12-12): brief and gap list
 
-Source: Claude Design canvas "HelloSquare admin panel" (owner's download, `admin-panel-design/`), 50 screens,
+Source: Claude Design canvas "FB Ecom Solution IT admin panel" (owner's download, `admin-panel-design/`), 50 screens,
 each in desktop/tablet/phone and light/dark. Handoff notes: `handoff/IMPLEMENTING.md` + `hs-admin.css`.
 Design numbers are sample data.
 

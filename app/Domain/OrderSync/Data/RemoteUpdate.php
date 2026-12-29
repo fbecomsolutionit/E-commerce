@@ -7,8 +7,8 @@ use Carbon\CarbonInterface;
 
 /**
  * One status change reported by the order management system, already translated:
- * $status is the HelloSquare status to move the order to, or null to leave it as it is
- * (for example "Exchange", which HelloSquare has no status for). Money in poisha.
+ * $status is the FB Ecom Solution IT status to move the order to, or null to leave it as it is
+ * (for example "Exchange", which FB Ecom Solution IT has no status for). Money in poisha.
  */
 final readonly class RemoteUpdate
 {

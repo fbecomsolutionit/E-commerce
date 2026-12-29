@@ -10,16 +10,16 @@ use Illuminate\Console\Command;
 use Symfony\Component\Process\Process;
 
 /**
- * hellosquare:update --check [--auto]   look for a new version (nightly; --auto installs small fixes)
- * hellosquare:update --work             continue a scheduled update (every minute, from cron)
- * hellosquare:update --now              check and install the newest version right away (SSH users)
- * hellosquare:update --manifest         write release-manifest.json (used when building a release)
+ * fbecomsolutionit:update --check [--auto]   look for a new version (nightly; --auto installs small fixes)
+ * fbecomsolutionit:update --work             continue a scheduled update (every minute, from cron)
+ * fbecomsolutionit:update --now              check and install the newest version right away (SSH users)
+ * fbecomsolutionit:update --manifest         write release-manifest.json (used when building a release)
  */
 class Update extends Command
 {
-    protected $signature = 'hellosquare:update {--check} {--auto} {--work} {--now} {--manifest}';
+    protected $signature = 'fbecomsolutionit:update {--check} {--auto} {--work} {--now} {--manifest}';
 
-    protected $description = 'Check for and install HelloSquare updates';
+    protected $description = 'Check for and install FB Ecom Solution IT updates';
 
     public function handle(Updater $updater, UpdateState $state): int
     {
@@ -40,7 +40,7 @@ class Update extends Command
         $release = $updater->check($this->option('auto'));
         $current = Version::current();
         if (! $release || ! Version::isNewer($release->version, $current)) {
-            $this->info('HelloSquare '.$current.' is up to date.'.(($e = $state->get()['check_error'] ?? null) ? ' ('.$e.')' : ''));
+            $this->info('FB Ecom Solution IT '.$current.' is up to date.'.(($e = $state->get()['check_error'] ?? null) ? ' ('.$e.')' : ''));
 
             return self::SUCCESS;
         }
@@ -50,7 +50,7 @@ class Update extends Command
             $updater->schedule($release);
             $updater->work(); // step 1: files
             // Step 2 (database, caches) must run in a fresh PHP process that loads the new code.
-            (new Process([PHP_BINARY, base_path('artisan'), 'hellosquare:update', '--work'], base_path(), null, null, 900))
+            (new Process([PHP_BINARY, base_path('artisan'), 'fbecomsolutionit:update', '--work'], base_path(), null, null, 900))
                 ->run(fn ($type, $out) => $this->output->write($out));
             $s = $state->get();
             $this->line($s['message'] ?? '');

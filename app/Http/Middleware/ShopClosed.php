@@ -33,7 +33,7 @@ class ShopClosed
 
     private function open(Request $request): bool
     {
-        if (config('hellosquare.setup')) {
+        if (config('fbecomsolutionit.setup')) {
             return true; // web setup not finished: no settings yet
         }
         try {
@@ -43,7 +43,7 @@ class ShopClosed
         } catch (\Throwable) {
             return true; // settings table missing: never lock the shop because of it
         }
-        $admin = trim((string) config('hellosquare.admin_path'), '/');
+        $admin = trim((string) config('fbecomsolutionit.admin_path'), '/');
         if ($request->is($admin, $admin.'/*', ...self::OPEN_PATHS)) {
             return true;
         }

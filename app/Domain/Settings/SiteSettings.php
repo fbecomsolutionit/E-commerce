@@ -26,7 +26,7 @@ class SiteSettings
     /** Called from AppServiceProvider before any service provider boots. */
     public static function apply(Application $app): void
     {
-        if ($app['config']->get('hellosquare.setup')) {
+        if ($app['config']->get('fbecomsolutionit.setup')) {
             return; // web setup not finished: there is no database yet
         }
         try {
@@ -49,7 +49,7 @@ class SiteSettings
             $config->set('app.url', rtrim($url, '/'));
         }
         if (is_string($adminPath) && self::validAdminPath($adminPath)) {
-            $config->set(['hellosquare.admin_path' => $adminPath, 'fortify.prefix' => $adminPath, 'fortify.home' => '/'.$adminPath]);
+            $config->set(['fbecomsolutionit.admin_path' => $adminPath, 'fortify.prefix' => $adminPath, 'fortify.home' => '/'.$adminPath]);
         }
         if (is_string($locale) && isset(self::LOCALES[$locale])) {
             $config->set('app.locale', $locale);
@@ -83,7 +83,7 @@ class SiteSettings
     /** Proves an address reaches this installation (compared by the domain check). */
     public static function installationId(): string
     {
-        return Str::substr(hash_hmac('sha256', 'hellosquare-domain-check', (string) config('app.key')), 0, 24);
+        return Str::substr(hash_hmac('sha256', 'fbecomsolutionit-domain-check', (string) config('app.key')), 0, 24);
     }
 
     /** "https://Shop.com/" → "https://shop.com"; adds https:// when missing; null if not a web address. */

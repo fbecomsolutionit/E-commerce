@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Update a HelloSquare shop to the newest code.
+#  Update a FB Ecom Solution IT shop to the newest code.
 #  Run on the server:   cd /var/www/hellosquare && sudo bash scripts/deploy.sh
 #
 #  Takes a backup first, shows a short "back soon" page while updating, and
@@ -50,7 +50,7 @@ echo "==> CSS and JavaScript"
 as_app "npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run build >/dev/null"
 echo "==> Database changes"
 as_app "php artisan migrate --force"
-as_app "php artisan hellosquare:sync-permissions >/dev/null"
+as_app "php artisan fbecomsolutionit:sync-permissions >/dev/null"
 echo "==> Caches"
 as_app "php artisan optimize:clear >/dev/null && php artisan optimize >/dev/null"
 chmod -R ug+rwX "$APP_DIR/storage" "$APP_DIR/bootstrap/cache"

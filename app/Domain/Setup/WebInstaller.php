@@ -17,7 +17,7 @@ use Throwable;
  * The web setup for shared hosting (Admin is not reachable until it is done):
  * checks the hosting, connects the database, creates tables, the first Super Admin and the
  * shop name, then switches the copy from "setup" to normal running. Same steps as
- * `php artisan hellosquare:install` (VPS), without a terminal.
+ * `php artisan fbecomsolutionit:install` (VPS), without a terminal.
  */
 class WebInstaller
 {
@@ -166,7 +166,7 @@ class WebInstaller
             "database.connections.{$driver}.username" => $db['username'],
             "database.connections.{$driver}.password" => $db['password'],
             'app.url' => $url,
-            'hellosquare.setup' => false,
+            'fbecomsolutionit.setup' => false,
             'cache.default' => 'array',
         ]);
         DB::purge($driver);
@@ -194,7 +194,7 @@ class WebInstaller
 
         // 5. Leave setup mode: normal sessions, cache and queue in the database (the cron line runs the queue).
         $this->env->set([
-            'HELLOSQUARE_SETUP' => null,
+            'FBECOMSOLUTIONIT_SETUP' => null,
             'SESSION_DRIVER' => 'database',
             'CACHE_STORE' => 'file', // one server: files are faster than a database table and save queries on every page
             'QUEUE_CONNECTION' => 'database',
@@ -205,7 +205,7 @@ class WebInstaller
         @unlink(storage_path('app/setup-owner.json'));
 
         return [
-            'admin_url' => $url.'/'.($this->env->get('ADMIN_PATH') ?: config('hellosquare.admin_path')),
+            'admin_url' => $url.'/'.($this->env->get('ADMIN_PATH') ?: config('fbecomsolutionit.admin_path')),
             'cron' => self::cronLine(),
             'storage_linked' => $linked,
         ];

@@ -161,7 +161,7 @@ class Index extends Component
         if ($this->image) {
             $stored = $images->store($this->image, 'categories', ['card' => 480]);
             if ($category->image_path) {
-                Storage::disk(config('hellosquare.media_disk'))->delete($category->image_path);
+                Storage::disk(config('fbecomsolutionit.media_disk'))->delete($category->image_path);
             }
             $category->image_path = $stored['path'];
         }
@@ -185,7 +185,7 @@ class Index extends Component
         }
 
         if ($category->image_path) {
-            Storage::disk(config('hellosquare.media_disk'))->delete($category->image_path);
+            Storage::disk(config('fbecomsolutionit.media_disk'))->delete($category->image_path);
         }
         Category::query()->where('parent_id', $category->id)->update(['parent_id' => $category->parent_id]);
         $audit->log('category.deleted', $category, $category->only(['name', 'slug']));

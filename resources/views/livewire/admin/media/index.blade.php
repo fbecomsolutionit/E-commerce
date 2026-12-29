@@ -30,7 +30,7 @@
         <div class="drop" style="position:relative" x-data="hsVideoUpload('videoPath', @js(route('admin.media.video')), @js(csrf_token()), {{ Video::chunkBytes() }}, {{ Video::maxBytes() }})" x-on:dragover.prevent x-on:drop.prevent="send($event.dataTransfer.files[0])">
             <span class="tile t-soft"><x-icon name="video" class="i" /></span>
             <span>Drop a video here or <span class="link">browse</span></span>
-            <span class="help" x-show="pct === null && ! err">MP4 or WebM, up to {{ (int) config('hellosquare.landing_video_max_mb', 50) }} MB.</span>
+            <span class="help" x-show="pct === null && ! err">MP4 or WebM, up to {{ (int) config('fbecomsolutionit.landing_video_max_mb', 50) }} MB.</span>
             <span class="help" x-show="pct !== null" x-cloak x-text="'Uploading… ' + pct + '%'"></span>
             <span class="err" x-show="err" x-cloak x-text="err"></span>
             <input type="file" accept="video/mp4,video/webm" x-on:change="send($event.target.files[0]); $event.target.value = ''" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%" aria-label="Add a video">

@@ -100,7 +100,7 @@ class DemoCatalogSeeder extends Seeder
     }
 
     /**
-     * [name, Bangla description, illustration (photos/categories/*.png, drawn for HelloSquare), parent, show on home]
+     * [name, Bangla description, illustration (photos/categories/*.png, drawn for FB Ecom Solution IT), parent, show on home]
      *
      * @return list<array{0: string, 1: string, 2: string, 3: string|null, 4: bool}>
      */
@@ -129,7 +129,7 @@ class DemoCatalogSeeder extends Seeder
     {
         $desc = fn (string $intro, array $points) => '<p>'.$intro.'</p><h3>Why you will love it</h3><ul>'
             .implode('', array_map(fn ($p) => '<li>'.$p.'</li>', $points)).'</ul>'
-            .'<p><em>Sample product for the HelloSquare demo store.</em></p>';
+            .'<p><em>Sample product for the FB Ecom Solution IT demo store.</em></p>';
 
         return [
             [

@@ -11,14 +11,14 @@ use Illuminate\Console\Command;
  */
 class Warm extends Command
 {
-    protected $signature = 'hellosquare:warm {--force : Rebuild even when the caches are fresh}';
+    protected $signature = 'fbecomsolutionit:warm {--force : Rebuild even when the caches are fresh}';
 
     protected $description = 'Keep the speed caches (config, routes, views) fresh';
 
     public function handle(): int
     {
         // While setting up, or on a developer's computer, cached settings would only get in the way.
-        if (config('hellosquare.setup') || ! app()->isProduction() || app()->isDownForMaintenance()) {
+        if (config('fbecomsolutionit.setup') || ! app()->isProduction() || app()->isDownForMaintenance()) {
             return self::SUCCESS;
         }
         if (! $this->option('force') && ! $this->stale()) {

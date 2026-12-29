@@ -93,7 +93,7 @@ class SampleProducts
             if ($category->name === $names[$category->id] && ! $category->products()->withTrashed()->whereNotIn('products.id', $samples)->exists()
                 && ! Category::query()->where('parent_id', $category->id)->exists()) {
                 if ($category->image_path) {
-                    Storage::disk(config('hellosquare.media_disk'))->delete($category->image_path);
+                    Storage::disk(config('fbecomsolutionit.media_disk'))->delete($category->image_path);
                 }
                 $category->delete();
             }
@@ -134,7 +134,7 @@ class SampleProducts
             'attributes' => [
                 'type' => $data['type'], 'name' => $data['name'], 'slug' => '', 'sku' => $data['sku'],
                 'short_description' => $data['short'],
-                'description' => str_replace('Sample product for the HelloSquare demo store.', 'Sample product. Change it or remove it before you start selling.', $data['description']),
+                'description' => str_replace('Sample product for the FB Ecom Solution IT demo store.', 'Sample product. Change it or remove it before you start selling.', $data['description']),
                 'price' => $data['price'] ?? 0, 'compare_at_price' => $data['compare'] ?? null,
                 'cost_price' => isset($data['price']) && $data['type'] === 'simple' ? $cost($data['price']) : null,
                 'track_stock' => true, 'low_stock_threshold' => 5, 'allow_backorder' => false, 'bundle_stock_mode' => 'components',

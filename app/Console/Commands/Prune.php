@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  *  - personal data older than the retention period is deleted
  *  - saved courier records older than their 10 days (Settings → Courier records) are deleted
  */
-#[Signature('hellosquare:prune')]
+#[Signature('fbecomsolutionit:prune')]
 #[Description('Mark abandoned checkouts and delete old personal data (retention policy).')]
 class Prune extends Command
 {

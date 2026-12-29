@@ -53,7 +53,7 @@
             ['label' => 'Roles & permissions', 'icon' => 'shield', 'route' => 'admin.roles.index', 'match' => 'admin.roles.*', 'can' => P::ManagePermissions],
             ['label' => 'Audit log', 'icon' => 'archive', 'route' => 'admin.audit-log', 'can' => P::ViewAuditLog],
         ]],
-        ...(config('hellosquare.test_menu') ? [['label' => 'Test drawer', 'fold' => true, 'icon' => 'archive', 'items' => [
+        ...(config('fbecomsolutionit.test_menu') ? [['label' => 'Test drawer', 'fold' => true, 'icon' => 'archive', 'items' => [
             ['label' => 'New order', 'route' => 'admin.orders.create', 'can' => P::ManageOrders],
             ['label' => 'New product', 'route' => 'admin.products.create', 'can' => P::ManageProducts],
             ['label' => 'New employee', 'route' => 'admin.employees.create', 'can' => P::ManageEmployees],

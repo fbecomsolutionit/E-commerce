@@ -1,5 +1,5 @@
 /*
- * HelloSquare admin look (design handoff "HelloSquare admin panel", hs-admin.css).
+ * FB Ecom Solution IT admin look (design handoff "FB Ecom Solution IT admin panel", hs-admin.css).
  * Everything is scoped to .hs (set on <html> in layouts/admin.blade.php);
  * .dark on the same element switches to dark mode.
  *
@@ -542,7 +542,7 @@
 .hs nav[role="navigation"] p { color: var(--muted); }
 
 /*
- * Default brand colours (HelloSquare deep green). x-brand-style (:root,
+ * Default brand colours (FB Ecom Solution IT deep green). x-brand-style (:root,
  * after this sheet in the admin/guest layouts) overrides these with the
  * colours from Settings → Business, so the admin follows the shop's brand
  * with no code deploy. Pages without brand-style (web setup, before any

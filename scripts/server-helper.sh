@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  HelloSquare server helper (runs as root).
+#  FB Ecom Solution IT server helper (runs as root).
 #
 #  Installed by scripts/install.sh as /usr/local/sbin/hellosquare-helper, a root-owned COPY
 #  (the web app can never change it). Settings: /etc/hellosquare/install.conf (root-owned).
@@ -17,7 +17,7 @@ set -uo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 CONF=/etc/hellosquare/install.conf
-[[ -r "$CONF" ]] || { echo "HelloSquare is not installed here ($CONF missing)." >&2; exit 1; }
+[[ -r "$CONF" ]] || { echo "FB Ecom Solution IT is not installed here ($CONF missing)." >&2; exit 1; }
 # shellcheck disable=SC1090  # root-owned, written by install.sh: APP_DIR APP_USER HTTPS_MODE PHP_VERSION LETSENCRYPT_EMAIL PUBLIC_IP NAMES
 . "$CONF"
 
@@ -81,7 +81,7 @@ write_site() { # write_site PRIMARY [MORE...]   (uses a certificate when one exi
 EOF
 )
   {
-    echo "# HelloSquare — written by hellosquare-helper. Change the address in Admin → Settings → Website & domain."
+    echo "# FB Ecom Solution IT — written by hellosquare-helper. Change the address in Admin → Settings → Website & domain."
     if [[ -n "$cert" ]]; then
       cat <<EOF
 server {
@@ -92,7 +92,7 @@ server {
     server_tokens off;
     # Certificate checks and the shop's own address check stay on plain HTTP.
     location ^~ /.well-known/acme-challenge/ { try_files \$uri =404; }
-    location = /.well-known/hellosquare {
+    location = /.well-known/fbecomsolutionit {
         include fastcgi_params;
         fastcgi_pass unix:/run/php/hellosquare.sock;
         fastcgi_param SCRIPT_FILENAME ${APP_DIR}/public/index.php;
@@ -193,8 +193,8 @@ change_address() {
   # 1. Answer for the new name too (old names keep working meanwhile), then check it really reaches this server.
   # shellcheck disable=SC2086  # NAMES is a space-separated list
   write_site ${NAMES:-} "$domain"
-  local_id=$(curl -s --max-time 10 -H "Host: $domain" http://127.0.0.1/.well-known/hellosquare || true)
-  remote_id=$(curl -s --max-time 15 "http://$domain/.well-known/hellosquare" || true)
+  local_id=$(curl -s --max-time 10 -H "Host: $domain" http://127.0.0.1/.well-known/fbecomsolutionit || true)
+  remote_id=$(curl -s --max-time 15 "http://$domain/.well-known/fbecomsolutionit" || true)
   if [[ -z "$local_id" || "$local_id" != "$remote_id" ]]; then
     # shellcheck disable=SC2086
     write_site ${NAMES:-}

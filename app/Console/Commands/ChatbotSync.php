@@ -14,7 +14,7 @@ use Illuminate\Console\Command;
  * reads the snapshot at answer time, so new products and price changes are
  * known automatically without anyone retraining a model.
  */
-#[Signature('hellosquare:chatbot-sync')]
+#[Signature('fbecomsolutionit:chatbot-sync')]
 #[Description('Rebuild the chatbot shop-knowledge snapshot from live data.')]
 class ChatbotSync extends Command
 {

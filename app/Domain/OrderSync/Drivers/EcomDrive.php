@@ -36,7 +36,7 @@ use Illuminate\Support\Str;
  *  - Status comes back by a signed webhook: HMAC-SHA256 of "timestamp.rawBody".
  *  - Catch-up: GET /api/external/v1/orders/changes (7 days back).
  *
- * Amounts: HelloSquare stores poisha, EcomDrive takes and returns taka. Converted only here.
+ * Amounts: FB Ecom Solution IT stores poisha, EcomDrive takes and returns taka. Converted only here.
  * The API key is sent only as a header and never written to logs or errors.
  */
 class EcomDrive implements OrderManagementSystem
@@ -320,7 +320,7 @@ class EcomDrive implements OrderManagementSystem
     private function http(): PendingRequest
     {
         return Http::acceptJson()->asJson()->timeout(20)->connectTimeout(8)
-            ->withHeaders(['X-API-Key' => $this->apiKey(), 'User-Agent' => 'HelloSquare'])
+            ->withHeaders(['X-API-Key' => $this->apiKey(), 'User-Agent' => 'FB Ecom Solution IT'])
             ->withQueryParameters(['businessId' => $this->businessId()]);
     }
 
@@ -348,7 +348,7 @@ class EcomDrive implements OrderManagementSystem
         return $poisha % 100 === 0 ? intdiv($poisha, 100) : (float) Money::toDecimal($poisha);
     }
 
-    /** HelloSquare order source → EcomDrive Order Source key (attribution only). */
+    /** FB Ecom Solution IT order source → EcomDrive Order Source key (attribution only). */
     private function source(string $source): string
     {
         return match ($source) {

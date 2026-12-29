@@ -146,8 +146,8 @@ class Business extends Component
     public function resetColors(SettingsRepository $settings, AuditLogger $audit): void
     {
         $this->authorize(P::ManageSettings->value);
-        $this->form['primary_color'] = (string) config('hellosquare.business.primary_color', '#065F46');
-        $this->form['accent_color'] = (string) config('hellosquare.business.accent_color', '#0B7A55');
+        $this->form['primary_color'] = (string) config('fbecomsolutionit.business.primary_color', '#065F46');
+        $this->form['accent_color'] = (string) config('fbecomsolutionit.business.accent_color', '#0B7A55');
 
         $this->save($settings, $audit);
     }

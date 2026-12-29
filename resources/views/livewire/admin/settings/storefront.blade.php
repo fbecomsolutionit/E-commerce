@@ -137,7 +137,7 @@
 
                 {{-- Extra: footer columns and floating buttons (App\Domain\Content\ShopLayoutOptions). --}}
                 <x-admin.settings-card title="Footer & buttons">
-                    <x-admin.settings-switch label="Full footer" help="Off: only the bottom line (copyright, payment marks and the HelloSquare credit, which always stays)." wire:model.live="footerFull" />
+                    <x-admin.settings-switch label="Full footer" help="Off: only the bottom line (copyright, payment marks and the FB Ecom Solution IT credit, which always stays)." wire:model.live="footerFull" />
                     @if ($footerFull)
                         @foreach ($footerColumnLabels as $key => $label)
                             <x-admin.settings-switch :label="$label" wire:model="footerColumns.{{ $key }}" wire:key="fc-{{ $key }}" />

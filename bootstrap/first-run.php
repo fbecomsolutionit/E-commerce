@@ -1,9 +1,9 @@
 <?php
 
 /*
-| First visit of a fresh HelloSquare copy (shared hosting: the release ZIP has no .env).
+| First visit of a fresh FB Ecom Solution IT copy (shared hosting: the release ZIP has no .env).
 | Plain PHP on purpose: runs before Laravel. Writes a starter .env with a new app key and
-| HELLOSQUARE_SETUP=true, so every page goes to the web setup (/setup) until it is finished.
+| FBECOMSOLUTIONIT_SETUP=true, so every page goes to the web setup (/setup) until it is finished.
 | Also creates storage/app/setup-key.txt, needed only to finish setup from a second browser
 | or with a database on another server.
 */
@@ -45,7 +45,7 @@ $env = [
     'APP_TIMEZONE' => 'Asia/Dhaka',
     'APP_LOCALE' => 'en',
     'ADMIN_PATH' => 'office-'.bin2hex(random_bytes(3)),
-    'HELLOSQUARE_SETUP' => 'true',
+    'FBECOMSOLUTIONIT_SETUP' => 'true',
     'LOG_CHANNEL' => 'stack',
     'LOG_STACK' => 'daily',
     'LOG_LEVEL' => 'warning',

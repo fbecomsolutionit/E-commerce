@@ -14,7 +14,7 @@ return [
     */
     'temporary_file_upload' => [
         'disk' => env('LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK', 'local'),
-        // Every upload in HelloSquare is a photo: anything else is refused before it is even stored
+        // Every upload in FB Ecom Solution IT is a photo: anything else is refused before it is even stored
         // (App\Domain\Media\UploadRules; 8 MB, the browser shrinks photos first).
         'rules' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
         'directory' => null,

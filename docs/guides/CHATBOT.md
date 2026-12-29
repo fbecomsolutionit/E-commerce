@@ -18,7 +18,7 @@ check as the website.
 
 1. Make a free account at [console.groq.com](https://console.groq.com) and
    create an API key. **No card is needed** for the Free plan.
-2. In HelloSquare go to **Admin → Settings → AI assistant → Chatbot**,
+2. In FB Ecom Solution IT go to **Admin → Settings → AI assistant → Chatbot**,
    paste the key into **API key (free Groq)**, and press **Save**.
 3. Turn **Widget on / off** on. The chat and call buttons appear on the
    shop immediately (the widget checks the toggles on every page load).
@@ -108,7 +108,7 @@ Nothing is trained. The bot reads **live shop data at answer time**:
 - **Products, prices, stock, categories, pages, delivery and payment
   settings** are read through the same tools the chat uses, so a new
   product or a price change is known automatically. An hourly scheduled
-  job (`hellosquare:chatbot-sync`, in `routes/console.php`) rebuilds the
+  job (`fbecomsolutionit:chatbot-sync`, in `routes/console.php`) rebuilds the
   cached shop-knowledge snapshot; the snapshot is cached for one hour,
   and the next chat after it expires rebuilds it.
 - **Knowledge (Admin → Chatbot knowledge):** the owner can add Q&A pairs

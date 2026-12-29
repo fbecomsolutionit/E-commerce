@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  HelloSquare server installer — Debian 12 / 13, 1 GB RAM or more.
+#  FB Ecom Solution IT server installer — Debian 12 / 13, 1 GB RAM or more.
 #
 #  Easiest (one command, downloads the latest release and runs this file):
 #    curl -fsSL https://raw.githubusercontent.com/Jahid15/hellosquare/main/scripts/get.sh | sudo bash
@@ -16,7 +16,7 @@
 #  Answers can also be given as environment variables (no questions asked):
 #    DOMAIN, ADMIN_NAME, ADMIN_EMAIL, HTTPS_MODE (letsencrypt|cloudflare|none),
 #    LETSENCRYPT_EMAIL, ADMIN_PATH, APP_USER, SKIP_FIREWALL=1,
-#    HELLOSQUARE_ADMIN_PASSWORD (first Super Admin; never pass it as an option)
+#    FBECOMSOLUTIONIT_ADMIN_PASSWORD (first Super Admin; never pass it as an option)
 # =============================================================================
 set -Eeuo pipefail
 
@@ -61,7 +61,7 @@ as_app() { sudo -u "$APP_USER" -H bash -c "cd '$APP_DIR' && $*"; }
 # ---- 0. checks ----------------------------------------------------------------
 [[ $EUID -eq 0 ]] || fail "Please run with sudo:  sudo bash scripts/install.sh"
 umask 022   # apt keyrings, Nginx and PHP config must be readable by their service users
-[[ -f "$APP_DIR/artisan" ]] || fail "Run this from inside the HelloSquare folder (artisan not found in $APP_DIR)."
+[[ -f "$APP_DIR/artisan" ]] || fail "Run this from inside the FB Ecom Solution IT folder (artisan not found in $APP_DIR)."
 # shellcheck disable=SC1091  # only exists on the server
 . /etc/os-release
 [[ "${ID:-}" == "debian" && "${VERSION_ID:-}" =~ ^(12|13)$ ]] || fail "This installer supports Debian 12 and 13 (found: ${PRETTY_NAME:-unknown})."
@@ -70,11 +70,11 @@ exec 3>&1 4>&2                       # keep the real terminal for the account qu
 exec > >(tee -a "$LOG_FILE") 2>&1
 echo "---- $(date -Is) install started"
 
-printf '%s\nHelloSquare installer%s — Debian %s, folder %s\n' "$c_bold" "$c_off" "$VERSION_ID" "$APP_DIR"
+printf '%s\nFB Ecom Solution IT installer%s — Debian %s, folder %s\n' "$c_bold" "$c_off" "$VERSION_ID" "$APP_DIR"
 
 APP_USER="${APP_USER:-${SUDO_USER:-}}"
 if [[ -z "$APP_USER" || "$APP_USER" == "root" ]]; then
-  APP_USER="hellosquare"
+  APP_USER="fbecomsolutionit"
   id "$APP_USER" >/dev/null 2>&1 || useradd --system --create-home --shell /bin/bash "$APP_USER"
 fi
 
@@ -108,7 +108,7 @@ apt-get install -y -qq ca-certificates curl gnupg openssl unzip git acl cron ngi
 install -d -m 0755 /etc/apt/keyrings
 
 if [[ "$VERSION_ID" == "12" && ! -f /etc/apt/sources.list.d/php.list ]]; then
-  # Debian 12 ships PHP 8.2; HelloSquare needs 8.3+. Packages from packages.sury.org (Debian PHP maintainer).
+  # Debian 12 ships PHP 8.2; FB Ecom Solution IT needs 8.3+. Packages from packages.sury.org (Debian PHP maintainer).
   curl -fsSL -o /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
   dpkg -i /tmp/debsuryorg-archive-keyring.deb >/dev/null
   echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ ${VERSION_CODENAME} main" > /etc/apt/sources.list.d/php.list
@@ -126,7 +126,7 @@ APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 APTEOF
 cat > /etc/apt/apt.conf.d/52hellosquare-unattended-upgrades <<'APTEOF'
-// HelloSquare: also take PHP security releases from packages.sury.org (used on Debian 12).
+// FB Ecom Solution IT: also take PHP security releases from packages.sury.org (used on Debian 12).
 Unattended-Upgrade::Origins-Pattern {
         "site=packages.sury.org";
 };
@@ -173,7 +173,7 @@ ok "${RAM_MB} MB RAM → ${FPM_CHILDREN} PHP workers, ${DB_POOL} database cache"
 # ---- 3. MariaDB -------------------------------------------------------------------
 step "Database"
 cat > /etc/mysql/mariadb.conf.d/60-hellosquare.cnf <<EOF
-# HelloSquare tuning (docs/PERFORMANCE.md). Re-written by scripts/install.sh.
+# FB Ecom Solution IT tuning (docs/PERFORMANCE.md). Re-written by scripts/install.sh.
 [mysqld]
 bind-address            = 127.0.0.1
 innodb_buffer_pool_size = ${DB_POOL}
@@ -188,7 +188,7 @@ systemctl enable --now mariadb >/dev/null && systemctl restart mariadb
 [[ -f "$APP_DIR/.env" ]] || cp "$APP_DIR/.env.example" "$APP_DIR/.env"
 DB_NAME="$(get_env DB_DATABASE)"; DB_USER="$(get_env DB_USERNAME)"; DB_PASS="$(get_env DB_PASSWORD)"
 if [[ -z "$DB_PASS" || "$DB_USER" == "root" ]]; then
-  DB_NAME="hellosquare"; DB_USER="hellosquare"
+  DB_NAME="fbecomsolutionit"; DB_USER="fbecomsolutionit"
   # openssl, not `tr </dev/urandom | head`: that pipe ends with SIGPIPE, which pipefail treats as a failure.
   DB_PASS="$(openssl rand -hex 24)"
 fi
@@ -258,15 +258,15 @@ fi
 ok "App key present (keep a copy of .env: it decrypts your saved API keys)"
 
 GENERATED_PASSWORD=""
-if [[ ! -t 0 && -z "${HELLOSQUARE_ADMIN_PASSWORD:-}" ]]; then
+if [[ ! -t 0 && -z "${FBECOMSOLUTIONIT_ADMIN_PASSWORD:-}" ]]; then
   GENERATED_PASSWORD="Hs$(openssl rand -hex 8)"
-  export HELLOSQUARE_ADMIN_PASSWORD="$GENERATED_PASSWORD"
+  export FBECOMSOLUTIONIT_ADMIN_PASSWORD="$GENERATED_PASSWORD"
   ADMIN_NAME="${ADMIN_NAME:-Shop owner}"; ADMIN_EMAIL="${ADMIN_EMAIL:-owner@${DOMAIN}}"
 fi
 INSTALL_ARGS=()
 [[ -n "${ADMIN_NAME:-}" ]] && INSTALL_ARGS+=(--name="$ADMIN_NAME")
 [[ -n "${ADMIN_EMAIL:-}" ]] && INSTALL_ARGS+=(--email="$ADMIN_EMAIL")
-sudo -u "$APP_USER" -H --preserve-env=HELLOSQUARE_ADMIN_PASSWORD php "$APP_DIR/artisan" hellosquare:install "${INSTALL_ARGS[@]}" >&3 2>&4
+sudo -u "$APP_USER" -H --preserve-env=FBECOMSOLUTIONIT_ADMIN_PASSWORD php "$APP_DIR/artisan" fbecomsolutionit:install "${INSTALL_ARGS[@]}" >&3 2>&4
 as_app "php artisan optimize >/dev/null"
 ok "Tables, roles, districts, starter pages and the first Super Admin"
 
@@ -274,7 +274,7 @@ ok "Tables, roles, districts, starter pages and the first Super Admin"
 step "PHP-FPM"
 POOL_DIR="/etc/php/${PHP_VERSION}/fpm/pool.d"
 cat > "${POOL_DIR}/hellosquare.conf" <<EOF
-; HelloSquare pool — re-written by scripts/install.sh
+; FB Ecom Solution IT pool — re-written by scripts/install.sh
 [hellosquare]
 user = www-data
 group = www-data
@@ -292,7 +292,7 @@ php_admin_flag[expose_php] = off
 EOF
 [[ -f "${POOL_DIR}/www.conf" ]] && mv "${POOL_DIR}/www.conf" "${POOL_DIR}/www.conf.disabled"
 cat > "/etc/php/${PHP_VERSION}/fpm/conf.d/99-hellosquare.ini" <<'EOF'
-; HelloSquare: OPcache keeps compiled PHP in memory. scripts/deploy.sh reloads PHP-FPM after updates.
+; FB Ecom Solution IT: OPcache keeps compiled PHP in memory. scripts/deploy.sh reloads PHP-FPM after updates.
 opcache.enable=1
 opcache.memory_consumption=96
 opcache.interned_strings_buffer=16
@@ -311,7 +311,7 @@ ok "${FPM_CHILDREN} workers on demand, OPcache on"
 step "Web server (Nginx) and HTTPS"
 install -d -m 0755 /etc/hellosquare
 cat > /etc/hellosquare/install.conf <<EOF
-# HelloSquare server settings (root only). Written by scripts/install.sh, read by hellosquare-helper.
+# FB Ecom Solution IT server settings (root only). Written by scripts/install.sh, read by hellosquare-helper.
 APP_DIR="${APP_DIR}"
 APP_USER="${APP_USER}"
 HTTPS_MODE="${HTTPS_MODE}"
@@ -346,7 +346,7 @@ as_app "php artisan config:cache >/dev/null"
 step "Background jobs (queue worker + scheduler)"
 cat > /etc/systemd/system/hellosquare-queue.service <<EOF
 [Unit]
-Description=HelloSquare queue worker (SMS, couriers, tracking events)
+Description=FB Ecom Solution IT queue worker (SMS, couriers, tracking events)
 After=network.target mariadb.service
 
 [Service]
@@ -372,7 +372,7 @@ APP_DIR_LINE="$APP_DIR_LINE" awk '/^APP_DIR=/ && !done { print ENVIRON["APP_DIR_
 install -m 0755 -o root -g root "$BACKUP_COPY" /usr/local/sbin/hellosquare-backup
 rm -f "$BACKUP_COPY"
 cat > /etc/cron.d/hellosquare <<EOF
-# HelloSquare scheduler (order sync, payment checks, data clean-up) and nightly backup
+# FB Ecom Solution IT scheduler (order sync, payment checks, data clean-up) and nightly backup
 * * * * * www-data cd ${APP_DIR} && php artisan schedule:run >> /dev/null 2>&1
 30 3 * * * root /usr/local/sbin/hellosquare-backup >> /var/log/hellosquare-backup.log 2>&1
 # Connects a new shop address (domain + HTTPS) asked for in the admin panel
@@ -391,9 +391,9 @@ fi
 
 # ---- 11. health check ------------------------------------------------------------------------
 step "Health check"
-as_app "php artisan hellosquare:doctor" || warn "Some checks need attention (see above)."
+as_app "php artisan fbecomsolutionit:doctor" || warn "Some checks need attention (see above)."
 
-printf '\n%s✓ HelloSquare is installed.%s\n\n' "$c_green$c_bold" "$c_off"
+printf '\n%s✓ FB Ecom Solution IT is installed.%s\n\n' "$c_green$c_bold" "$c_off"
 printf '  Shop:         %s://%s\n' "$SCHEME" "$DOMAIN"
 printf '  Admin panel:  %s://%s/%s\n' "$SCHEME" "$DOMAIN" "$ADMIN_PATH"
 if [[ -n "$GENERATED_PASSWORD" ]]; then
