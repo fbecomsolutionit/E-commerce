@@ -494,8 +494,13 @@ class KeywordAssistant
         [$status, $found] = $this->shop->products(['q' => $message, 'page' => 1]);
         $products = $status === 200 ? (array) ($found['products'] ?? []) : [];
         if ($products === []) {
-            ChatbotUnanswered::log($message, $channel);
-            return $this->result('দুঃখিত, “'.$message.'” নিয়ে কিছু পেলাম না। পণ্যের নাম, দাম, ডেলিভারি বা অর্ডার নিয়ে জিজ্ঞেস করুন — অথবা দোকানে ফোন করুন।', [], null, 'idle');
+            // A bare 6-digit code typed outside the OTP wait would otherwise
+            // land verbatim in the unanswered-questions list and in the
+            // assistant's echo below (both are stored in the transcript).
+            $masked = ChatbotService::maskOtpCodes($message);
+            ChatbotUnanswered::log($masked, $channel);
+
+            return $this->result('দুঃখিত, “'.$masked.'” নিয়ে কিছু পেলাম না। পণ্যের নাম, দাম, ডেলিভারি বা অর্ডার নিয়ে জিজ্ঞেস করুন — অথবা দোকানে ফোন করুন।', [], null, 'idle');
         }
         $shown = $this->normalizeProducts(array_slice($products, 0, 3));
         $list = '';

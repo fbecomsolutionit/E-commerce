@@ -113,6 +113,19 @@ class ChatbotService
         ];
     }
 
+    /**
+     * OTP codes must never land verbatim in the transcript (or in the LLM
+     * history built from it): replace any standalone 6-digit run with
+     * bullets. The verification flow always uses the raw message passed to
+     * the keyword assistant, never the stored copy, so masking here cannot
+     * break a code entry. Longer digit runs (phone numbers, order numbers)
+     * are left alone.
+     */
+    public static function maskOtpCodes(string $message): string
+    {
+        return (string) preg_replace('/(?<!\d)\d{6}(?!\d)/', '••••••', $message);
+    }
+
     // ---- conversation ----------------------------------------------------------
 
     public function conversation(string $sessionId, string $channel = 'text'): ChatbotConversation
@@ -158,7 +171,7 @@ class ChatbotService
         // when the AI is already paused. Only the first ask in a thread
         // sends the staff alert; repeats just get the holding reply.
         if (self::isHandoverRequest($message)) {
-            $conversation->messages()->create(['role' => 'user', 'content' => $message]);
+            $conversation->messages()->create(['role' => 'user', 'content' => self::maskOtpCodes($message)]);
 
             return $this->handover($conversation);
         }
@@ -166,7 +179,7 @@ class ChatbotService
         // AI paused for this thread (staff took over): keep the message for
         // the inbox, answer nothing new, and never call the LLM.
         if ($conversation->ai_paused) {
-            $conversation->messages()->create(['role' => 'user', 'content' => $message]);
+            $conversation->messages()->create(['role' => 'user', 'content' => self::maskOtpCodes($message)]);
 
             return ['reply' => 'আপনার মেসেজটি পৌঁছে গেছে। আমাদের প্রতিনিধি শীঘ্রই উত্তর দেবেন।', 'products' => [], 'order' => null, 'state' => 'idle', 'limited' => false];
         }
@@ -175,7 +188,9 @@ class ChatbotService
         // keyword flow owns those turns even when the LLM is on. They are
         // checked BEFORE the rate limits so a code entry is never blocked.
         if (in_array($conversation->state, ['collecting', 'awaiting_otp'], true)) {
-            $conversation->messages()->create(['role' => 'user', 'content' => $message]);
+            // Stored copy is masked; the raw $message below still goes to the
+            // keyword assistant, so handleOtp() verifies the real code.
+            $conversation->messages()->create(['role' => 'user', 'content' => self::maskOtpCodes($message)]);
             $result = $this->fallback->reply($conversation, $message, $request, $channel);
             $this->saveAssistantMessage($conversation, $result);
 
@@ -202,7 +217,7 @@ class ChatbotService
 
         // Saved only after the limit checks, so a blocked message leaves no
         // dangling user turn in the transcript.
-        $conversation->messages()->create(['role' => 'user', 'content' => $message]);
+        $conversation->messages()->create(['role' => 'user', 'content' => self::maskOtpCodes($message)]);
 
         // Order-status questions are answered from the database, not the LLM
         // — deterministic, and the same check the track-order page does.

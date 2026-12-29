@@ -64,7 +64,7 @@ class SendSocialReply implements ShouldQueue
         // the inbox and send nothing — the customer already got the human's
         // reply or the handover note.
         if ($conversation->ai_paused) {
-            $conversation->messages()->create(['role' => 'user', 'content' => $this->text]);
+            $conversation->messages()->create(['role' => 'user', 'content' => ChatbotService::maskOtpCodes($this->text)]);
 
             return;
         }
