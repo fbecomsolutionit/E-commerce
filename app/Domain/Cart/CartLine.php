@@ -18,6 +18,7 @@ final class CartLine
         public readonly ?int $available,   // null = unlimited
         public readonly bool $purchasable,  // false if hidden/deleted/inactive variant
         public readonly ?int $landingPageId = null, // priced with a landing-page offer
+        public readonly ?int $flashSaleId = null,   // priced at a flash-sale price (see FlashSaleService)
     ) {}
 
     public function total(): int

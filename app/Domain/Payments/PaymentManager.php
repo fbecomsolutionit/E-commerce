@@ -6,8 +6,10 @@ use App\Domain\Payments\Gateways\AamarPayGateway;
 use App\Domain\Payments\Gateways\BkashGateway;
 use App\Domain\Payments\Gateways\ManualGateway;
 use App\Domain\Payments\Gateways\MockGateway;
+use App\Domain\Payments\Gateways\NagadGateway;
 use App\Domain\Payments\Gateways\PaymentException;
 use App\Domain\Payments\Gateways\PaymentGateway;
+use App\Domain\Payments\Gateways\RocketGateway;
 use App\Domain\Payments\Gateways\SslCommerzGateway;
 use App\Domain\Settings\AppMode;
 
@@ -29,6 +31,19 @@ class PaymentManager
                 'store_id' => settings('payments.sslcommerz_store_id'),
                 'store_password' => settings('payments.sslcommerz_store_password'),
                 'sandbox' => (bool) settings('payments.sslcommerz_sandbox', true),
+            ]),
+            'nagad' => new NagadGateway([
+                'base_url' => settings('payments.nagad_base_url', NagadGateway::SANDBOX),
+                'merchant_id' => settings('payments.nagad_merchant_id'),
+                'merchant_private_key' => settings('payments.nagad_merchant_private_key'),
+                'nagad_public_key' => settings('payments.nagad_public_key'),
+                'server_ip' => settings('payments.nagad_server_ip'),
+            ]),
+            'rocket' => new RocketGateway([
+                'base_url' => settings('payments.rocket_base_url'),
+                'biller_id' => settings('payments.rocket_biller_id'),
+                'terminal_id' => settings('payments.rocket_terminal_id'),
+                'password' => settings('payments.rocket_password'),
             ]),
             'aamarpay' => new AamarPayGateway([
                 'store_id' => settings('payments.aamarpay_store_id'),

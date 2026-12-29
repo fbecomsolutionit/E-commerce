@@ -7,9 +7,11 @@ use App\Domain\Updates\UpdateState;
 use App\Http\Controllers\Storefront\CategoryController;
 use App\Http\Controllers\Storefront\ChatbotController;
 use App\Http\Controllers\Storefront\DemoPaymentController;
+use App\Http\Controllers\Storefront\FlashSaleController;
 use App\Http\Controllers\Storefront\GoogleSignInController;
 use App\Http\Controllers\Storefront\HomeController;
 use App\Http\Controllers\Storefront\LandingController;
+use App\Http\Controllers\Storefront\LocaleController;
 use App\Http\Controllers\Storefront\OrderController;
 use App\Http\Controllers\Storefront\PageController;
 use App\Http\Controllers\Storefront\ProductController;
@@ -38,6 +40,9 @@ Route::get('/.well-known/hellosquare/update', fn (UpdateState $state) => respons
 Route::get('/setup', Wizard::class)->middleware('throttle:60,1')->name('setup');
 
 Route::get('/', HomeController::class)->name('home');
+// Visitor language (BN/EN) switcher: session + one-year cookie, back to the same page.
+Route::post('/locale', [LocaleController::class, 'switch'])->middleware('throttle:60,1')->name('locale.switch');
+Route::get('/flash-deals', FlashSaleController::class)->name('flash-deals');
 Route::get('/shop', [CategoryController::class, 'index'])->name('shop');
 Route::get('/category/{category:slug}', [CategoryController::class, 'show'])->name('categories.show');
 // The same product as plain Markdown, for AI assistants (linked from /llms.txt and the product page).

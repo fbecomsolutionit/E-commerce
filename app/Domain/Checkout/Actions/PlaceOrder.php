@@ -24,6 +24,7 @@ use App\Domain\Orders\OrderNumberGenerator;
 use App\Domain\Orders\StockAllocator;
 use App\Domain\Payments\PaymentManager;
 use App\Domain\Promotions\Models\CouponRedemption;
+use App\Domain\Promotions\FlashSaleService;
 use App\Domain\Promotions\PricingEngine;
 use App\Domain\Shipping\DeliveryCalculator;
 use App\Domain\Shipping\Models\District;
@@ -129,6 +130,12 @@ class PlaceOrder
         $zone = $this->delivery->zoneFor($district?->id, $thana?->id);
         $landingPage = $request->landingPageId ? LandingPage::query()->find($request->landingPageId) : null;
         $quote = $this->pricing->quote(collect($lines), $request->couponCode, $phone, $zone, $landingPage?->isLive() ? $landingPage : null, lockCoupon: true);
+
+        // Flash-sale units are counted here, inside the transaction, so the
+        // cap cannot be oversold by two orders racing the last units. Lines
+        // priced at the flash price carry their sale id (CartService::price);
+        // anything else is untouched.
+        FlashSaleService::reserveForLines(collect($lines));
 
         if ($request->couponCode && $quote->couponError) {
             throw new CheckoutException($quote->couponError);

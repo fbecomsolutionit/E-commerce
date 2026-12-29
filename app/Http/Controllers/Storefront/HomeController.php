@@ -6,6 +6,7 @@ use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Content\HomeLayout;
 use App\Domain\Content\Models\Banner;
+use App\Domain\Promotions\FlashSaleService;
 use App\Domain\Reviews\Models\Review;
 use App\Http\Controllers\Controller;
 use Closure;
@@ -48,6 +49,13 @@ class HomeController extends Controller
         rescue(fn () => (new Collection(array_merge($topSelling->all(), $more->all(), ...$rows->map(fn ($r) => $r['products']->all())->all())))
             ->load(Product::cardRelations()));
 
+        // Flash sales: the strip above the sections, and the per-card badges.
+        $flashSales = rescue(fn () => FlashSaleService::liveDeals(), new Collection);
+        rescue(fn () => FlashSaleService::warmFor(array_merge(
+            $topSelling->pluck('id')->all(), $more->pluck('id')->all(),
+            ...$rows->map(fn ($r) => $r['products']->pluck('id')->all())->all(),
+        )));
+
         $showHero = $on('hero');
         $heroBanners = $section($showHero, fn () => Banner::query()->live('home_hero')->limit(6)->get());
         $sideBanner = $showHero ? rescue(fn () => Banner::query()->live('home_side')->first()) : null;
@@ -56,6 +64,6 @@ class HomeController extends Controller
         $testimonials = $section($on('reviews'), fn () => Review::query()->published()->where('rating', '>=', 4)
             ->whereRaw('LENGTH(body) >= 20')->latest()->limit(9)->get(['id', 'name', 'avatar_path', 'rating', 'body', 'is_verified', 'source']));
 
-        return view('storefront.home', compact('order', 'categories', 'topSelling', 'rows', 'more', 'heroBanners', 'sideBanner', 'wideBanner', 'testimonials', 'showHero'));
+        return view('storefront.home', compact('order', 'categories', 'topSelling', 'rows', 'more', 'heroBanners', 'sideBanner', 'wideBanner', 'testimonials', 'showHero', 'flashSales'));
     }
 }

@@ -70,6 +70,12 @@ class PaymentBadges
         if ($on('bkash')) {
             $keys[] = 'bkash';
         }
+        if ($on('nagad')) {
+            $keys[] = 'nagad';
+        }
+        if ($on('rocket')) {
+            $keys[] = 'rocket';
+        }
         if ($on('manual')) {
             array_push($keys, 'bkash', 'nagad');
         }

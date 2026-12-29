@@ -43,6 +43,12 @@ class Delivery extends Component
 
     public string $freeOver = '';
 
+    /** Weight charge: ৳ per kg above the free weight ('' = off). */
+    public string $weightPerKg = '';
+
+    /** First grams of every parcel are free (default 500 g). */
+    public string $weightFreeGrams = '500';
+
     public function mount(SettingsRepository $settings): void
     {
         $this->authorize(P::ManageSettings->value);
@@ -64,6 +70,9 @@ class Delivery extends Component
         $freeOver = (int) $settings->get('checkout.free_delivery_over', 0);
         $this->freeOverEnabled = $freeOver > 0;
         $this->freeOver = $freeOver > 0 ? Money::toInput($freeOver) : '';
+        $weightPerKg = (int) $settings->get('checkout.weight_per_kg', 0);
+        $this->weightPerKg = $weightPerKg > 0 ? Money::toInput($weightPerKg) : '';
+        $this->weightFreeGrams = (string) max(0, (int) $settings->get('checkout.weight_free_grams', 500));
     }
 
     public function addZone(): void
@@ -97,6 +106,8 @@ class Delivery extends Component
             'showNote' => ['boolean'],
             'freeOverEnabled' => ['boolean'],
             'freeOver' => [$this->freeOverEnabled ? 'required' : 'nullable', 'regex:/^\d{1,7}(\.\d{1,2})?$/'],
+            'weightPerKg' => $money,
+            'weightFreeGrams' => ['nullable', 'integer', 'min:0', 'max:100000'],
         ], [
             'zones.*.charge.regex' => 'Enter the charge in taka, e.g. 70.',
             'freeOver.required' => 'Enter the order amount above which delivery is free.',
@@ -148,6 +159,8 @@ class Delivery extends Component
             'terms_text' => trim($this->termsText) ?: null,
             'show_note' => $this->showNote,
             'free_delivery_over' => $this->freeOverEnabled ? Money::toPoisha($this->freeOver) : 0,
+            'weight_per_kg' => $this->weightPerKg !== '' ? Money::toPoisha($this->weightPerKg) : 0,
+            'weight_free_grams' => $this->weightFreeGrams !== '' ? max(0, (int) $this->weightFreeGrams) : 500,
         ]);
 
         $audit->log('settings.delivery_updated', null, [], ['zones' => count($this->zones)]);

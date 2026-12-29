@@ -1,15 +1,16 @@
 @php
     $svg = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
     $truck = '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"></path><path d="M15 18H9"></path><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"></path><circle cx="17" cy="18" r="2"></circle><circle cx="7" cy="18" r="2"></circle>';
-    $groups = ['steadfast' => ['Steadfast', 't-brand'], 'pathao' => ['Pathao', 't-orange'], 'carrybee' => ['Carrybee', 't-green']];
+    $groups = ['steadfast' => ['Steadfast', 't-brand'], 'pathao' => ['Pathao', 't-orange'], 'carrybee' => ['Carrybee', 't-green'], 'redx' => ['RedX', 't-red']];
     $help = [
         'steadfast' => 'Find the API key and secret key in the Steadfast merchant panel under API. The webhook bearer token is any long password you choose; paste the same one in Steadfast.',
         'pathao' => 'Find the client ID and secret in the Pathao merchant panel under Developers API (Merchant API credentials). The email and password are the ones you use to log in to Pathao.',
         'carrybee' => 'Find the Client ID, Client Secret and Client Context on Carrybee’s API Credentials page. Production and sandbox have different keys.',
+        'redx' => 'Find the API access token in the RedX merchant panel under Developer / API (one token, no separate secret). The pickup store ID comes from Test connection — pick your store below.',
     ];
     $defaultKey = $default !== '' ? $default : (array_key_first(array_filter($drivers, fn ($d) => $d->isConfigured())) ?? '');
     $pickupStore = match ($defaultKey) {
-        'pathao', 'carrybee' => filled($values[$defaultKey.'_store_id'] ?? null) ? $drivers[$defaultKey]->label().' store ID '.$values[$defaultKey.'_store_id'] : 'Not chosen yet: press Test connection',
+        'pathao', 'carrybee', 'redx' => filled($values[$defaultKey.'_store_id'] ?? null) ? $drivers[$defaultKey]->label().' store ID '.$values[$defaultKey.'_store_id'] : 'Not chosen yet: press Test connection',
         'steadfast' => 'Your Steadfast account address',
         default => 'Choose a default courier first',
     };

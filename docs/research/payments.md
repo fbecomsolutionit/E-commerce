@@ -461,3 +461,49 @@ aamarPay (official):
 - https://github.com/aamarpay-dev/aamarPay-laravel (`app/Http/Controllers/paymentController.php`, `routes/web.php`)
 
 Not official (used only to flag the UNVERIFIED bKash live URL): third-party packages on Packagist/npm referencing `https://tokenized.pay.bka.sh/v1.2.0-beta`.
+
+---
+
+## 7. Nagad PGW checkout (added 2026-12-29, implemented in `NagadGateway`)
+
+Sources: the official Nagad Online Payment API Integration Guide v3.3 is handed to merchants on onboarding — **there is no public online reference**. The flow below is corroborated by three independent public implementations (a TypeScript SDK, a Node guide and an integration write-up); follow the merchant guide over any of them when they disagree.
+
+- https://ecash.bd/gateways/nagad/ (`@ecashbd/nagad` implements guide v3.3)
+- https://nagad-sdk.tashanto.com/docs/server-guide/ (community SDK, not affiliated with Nagad)
+- https://legacyscript.co/insights/nagad-payment-gateway-integration-guide
+- https://himon.com.bd/blog/nagad-payment-gateway-integration-guide
+- https://www.freelearning365.com/2026/07/nagad-payment-gateway-integration-complete-guide.html
+
+### 7.1 Base URLs
+| | Host |
+|---|---|
+| Sandbox | `https://sandbox-ssl.mynagad.com:10061/remote-payment-gateway-1.0/api/dfs` (some onboarding emails list `https://sandboxapi.nagad.com.bd/remote-payment-gateway-1.0/api/dfs` instead — paste the one from your email) |
+| Live | `https://api.mynagad.com/api/dfs` (issued with live credentials) |
+
+The base URL is configurable (`payments.nagad_base_url`, sandbox default), like bKash.
+
+### 7.2 Auth — RSA keys, no tokens
+- Merchant generates an RSA key pair, registers the public key with Nagad, receives Nagad's public key.
+- Sensitive fields are encrypted with Nagad's public key (RSA PKCS#1 v1.5) and the plaintext is signed with the merchant's private key (SHA256withRSA). Responses are verified against Nagad's public key and decrypted with the merchant private key.
+- Every request carries headers `X-KM-Api-Version: v-0.2.0`, `X-KM-IP-V4` (the whitelisted server IP) and `X-KM-Client-Type: PC_WEB`.
+- Keys are stored as PEM text (or base64 of PEM) in Settings → Payments; the private key is stored encrypted like the other gateway secrets.
+
+### 7.3 Payment flow
+1. **Initialize** `POST /check-out/initialize/{merchantId}/{orderId}` — body `{ dateTime (YYYYMMDDHHmmss), sensitiveData, signature }`, where sensitiveData encrypts `{ merchantId, datetime, orderId, challenge }`. Response sensitiveData decrypts to `{ paymentReferenceId, challenge }`. Order IDs are 5–20 letters/digits; our attempt id (`HS…T…`) fits.
+2. **Complete** `POST /check-out/complete/{paymentReferenceId}` — sensitiveData encrypts `{ merchantId, orderId, currencyCode: "050" (BDT), amount ("1250.00"), challenge }`, plus `signature` and `merchantCallbackURL`. Response `status: "Success"` + `callBackUrl` (the payment page — confusingly named).
+3. **Callback**: Nagad redirects the browser to the callback URL with `?order_id=…&payment_ref_id=…&status=…&status_code=…&payment_dt=…&issuer_payment_ref=…`. Untrusted — only a lookup hint.
+4. **Verify** `GET /verify/payment/{paymentReferenceId}` — authoritative. `status: "Success"` + matching `orderId`, `merchantId` and `amount` means paid; `issuerPaymentRefNo` is the transaction reference. Use it for the browser return AND for reconciliation (it is a plain GET, no auth headers beyond the X-KM ones).
+
+### 7.4 Refund and IPN
+- **No refund API in the v3.3 guide** (the `@ecashbd/nagad` SDK reports `refunds: "none"`; community libraries call an undocumented `purchase/cancel` endpoint, which we do not use). Refunds go through the Nagad merchant portal and are recorded here as manual. `supportsRefund()` is false.
+- **No IPN/webhook** is documented or implemented by the public SDKs. The browser callback + the verify-based reconciliation job are the safety net.
+
+### 7.5 Onboarding
+- Merchant account via developer.nagad.com.bd / nagad.com.bd: trade licence, owner NID, bank account for settlement, live website with products, prices, contact details and refund/terms/privacy pages. Sandbox access on request; production needs IP whitelisting. Nagad also offers Islamic merchant accounts.
+
+## 8. Rocket (DBBL) — NOT wired up (added 2026-12-29, `RocketGateway` is a marked stub)
+
+- Dutch-Bangla Bank publishes **no public Rocket merchant API**: no public docs, no public sandbox, no public endpoint list. Third-party round-ups (Dec 2026) agree ("No public API — use an aggregator", "Limited public documentation", "No public sandbox confirmed").
+- What DBBL does give merchants: Biller credentials from the DBBL merchant portal (Biller ID, Terminal ID, password). The API spec itself comes from DBBL on onboarding.
+- `RocketGateway` therefore implements the interface with the integration points marked and refuses every payment (`isConfigured()` is false on purpose, so checkout never offers Rocket even with the toggle on). When DBBL supplies the spec, fill in initiate → query → confirm → ipnReference → refund in that order and flip `isConfigured()` to require the real credentials.
+- Until then Rocket Send Money still works through Manual payment, like Nagad Send Money did before A1.

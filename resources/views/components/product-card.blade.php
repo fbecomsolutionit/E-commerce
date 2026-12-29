@@ -1,5 +1,5 @@
 {{-- Product card used in grids and carousels. Expects primaryImage + variants eager loaded (Product::cardRelations()). --}}
-@props(['product', 'eager' => false])
+@props(['product', 'eager' => false, 'flashSale' => null])
 @php
     use App\Domain\Support\Money;
     [$min, $max] = $product->priceRange();
@@ -45,6 +45,7 @@
                 <span class="text-[16px] text-[#aaa] line-through">{{ Money::format($product->compare_at_price) }}</span>
             @endif
         </div>
+        @include('storefront.partials.flash-badge', ['product' => $product, 'flashSale' => $flashSale])
         @if ($stockLeft)
             <p class="pt-1 text-xs font-semibold text-red-600">{{ __('Only :count left', ['count' => $stockLeft]) }}</p>
         @endif

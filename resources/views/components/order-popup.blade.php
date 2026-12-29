@@ -44,7 +44,7 @@
             transition:opacity .45s cubic-bezier(.22,1,.36,1),transform .55s cubic-bezier(.22,1,.36,1)">
     <span id="mx-pop-avatar" aria-hidden="true"
           style="position:relative;flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;overflow:hidden;
-                 background:linear-gradient(145deg,#0B7A55,#065F46);color:#fff;font-weight:700;font-size:16px;
+                 background:linear-gradient(145deg,var(--accent),var(--brand));color:#fff;font-weight:700;font-size:16px;
                  box-shadow:0 8px 18px rgb(6 95 70 / .35)"><span id="mx-pop-initial"></span><img id="mx-pop-img" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:none"></span>
     <span style="min-width:0;font-size:13px;line-height:1.45;color:#1d2b24">
         <span id="mx-pop-text" style="display:block"></span>

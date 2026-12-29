@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Storefront;
 
+use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Promotions\FlashSaleService;
 use App\Http\Controllers\Controller;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,12 +31,15 @@ class CategoryController extends Controller
         }
         $children = Category::query()->active()->whereNull('parent_id')->ordered()->get();
         [$bounds, $filters] = $this->filter($query, $request, $children);
+        $products = $this->sorted($query, $request)->paginate($this->perPage($request))->withQueryString();
+        FlashSaleService::warmFor($products->getCollection()->pluck('id')->all());
 
         return view('storefront.category', [
             'offers' => $offers,
             'category' => null,
             'children' => $children,
-            'products' => $this->sorted($query, $request)->paginate($this->perPage($request))->withQueryString(),
+            'brands' => $this->brands(),
+            'products' => $products,
             'sort' => $this->sortKey($request),
             'bounds' => $bounds,
             'filters' => $filters,
@@ -53,11 +58,14 @@ class CategoryController extends Controller
         $query = Product::query()->visible()->forCards()->whereHas('categories', fn ($q) => $q->whereIn('categories.id', $ids));
         $children = $category->children()->where('is_active', true)->orderBy('position')->get();
         [$bounds, $filters] = $this->filter($query, $request, $children);
+        $products = $this->sorted($query, $request)->paginate($this->perPage($request))->withQueryString();
+        FlashSaleService::warmFor($products->getCollection()->pluck('id')->all());
 
         return view('storefront.category', [
             'category' => $category->load('parent'),
             'children' => $children,
-            'products' => $this->sorted($query, $request)->paginate($this->perPage($request))->withQueryString(),
+            'brands' => $this->brands(),
+            'products' => $products,
             'sort' => $this->sortKey($request),
             'bounds' => $bounds,
             'filters' => $filters,
@@ -73,12 +81,13 @@ class CategoryController extends Controller
     }
 
     /**
-     * Sidebar filters: sub-category (?sub[]=slug), price in taka (?min=&max=), flags (?flag[]=best|new|offer).
+     * Sidebar filters: sub-category (?sub[]=slug), price in taka (?min=&max=), flags (?flag[]=best|new|offer),
+     * brand (?brand[]=slug, B2b — managed brands only; the legacy free-text brand is not filterable).
      * Returns the price bounds of the unfiltered list (for the slider) and the active filters.
      *
      * @param  Builder<Product>  $query
      * @param  Collection<int, Category>  $children
-     * @return array{0: array{min: int, max: int}, 1: array{sub: list<string>, min: ?int, max: ?int, flag: list<string>}}
+     * @return array{0: array{min: int, max: int}, 1: array{sub: list<string>, min: ?int, max: ?int, flag: list<string>, brand: list<string>}}
      */
     private function filter(Builder $query, Request $request, $children): array
     {
@@ -88,6 +97,13 @@ class CategoryController extends Controller
         if ($sub !== []) {
             $ids = $children->whereIn('slug', $sub)->pluck('id');
             $query->whereHas('categories', fn ($q) => $q->whereIn('categories.id', $ids));
+        }
+
+        // Brand filter (B2b): only slugs of active brands that have visible products.
+        $brandSlugs = Brand::query()->active()->pluck('slug')->all();
+        $brand = array_values(array_intersect(array_filter((array) $request->query('brand', []), 'is_string'), $brandSlugs));
+        if ($brand !== []) {
+            $query->whereHas('brandRecord', fn ($q) => $q->whereIn('slug', $brand));
         }
         $min = is_numeric($request->query('min')) ? max(0, (int) $request->query('min')) : null;
         $max = is_numeric($request->query('max')) ? max(0, (int) $request->query('max')) : null;
@@ -112,7 +128,15 @@ class CategoryController extends Controller
             });
         }
 
-        return [$bounds, ['sub' => $sub, 'min' => $min, 'max' => $max, 'flag' => $flag]];
+        return [$bounds, ['sub' => $sub, 'min' => $min, 'max' => $max, 'flag' => $flag, 'brand' => $brand]];
+    }
+
+    /** Active brands that have at least one visible product, for the sidebar filter. */
+    private function brands(): Collection
+    {
+        return Brand::query()->active()->ordered()
+            ->whereHas('products', fn ($q) => $q->visible())
+            ->get(['id', 'name', 'slug']);
     }
 
     private function sortKey(Request $request): string

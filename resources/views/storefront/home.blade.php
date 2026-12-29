@@ -9,6 +9,9 @@
     <div class="bg-[#faf8f3] pb-16">
         <h1 class="sr-only">{{ settings('storefront.hero_title') ?: settings('business.name') }}</h1>
 
+        {{-- Flash sales strip (only renders when a deal is live). --}}
+        @include('storefront.partials.flash-strip', ['flashSales' => $flashSales ?? collect()])
+
         {{-- Sections in the owner's order (Settings → Storefront); each is a partial in storefront/home/.
              One that fails is left out (and logged) so the page still opens. --}}
         @php($sectionData = compact('categories', 'topSelling', 'rows', 'more', 'heroBanners', 'sideBanner', 'wideBanner', 'testimonials'))

@@ -8,6 +8,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Customers\CustomerAccounts;
 use App\Domain\Landing\LandingOffers;
+use App\Domain\Promotions\FlashSaleService;
 use App\Domain\Reports\StoreDailyCounts;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cookie;
@@ -175,10 +176,18 @@ class CartService
     /**
      * Price one product/variation from the catalog. When $landingPageId is given
      * and that landing page is live and offers this item, its offer price is used.
+     * Otherwise a live flash sale (FlashSaleService) sets the price — and the
+     * normal price becomes the compare-at price, so the saving shows. When the
+     * sale ends or sells out, this returns the normal price again by itself.
      */
     public static function price(Product $product, ?ProductVariant $variant, int $quantity, ?int $itemId = null, ?int $landingPageId = null): CartLine
     {
         $offer = $landingPageId ? LandingOffers::offerPrice($landingPageId, $product->id, $variant?->id) : null;
+        $flashSale = null;
+        $flashPrice = $offer === null ? FlashSaleService::flashPriceFor($product, $variant, $quantity) : null;
+        if ($flashPrice !== null) {
+            $flashSale = FlashSaleService::activeForProduct($product->id);
+        }
 
         $purchasable = ! $product->trashed() && $product->isVisible()
             && (! $product->isVariable() || ($variant && $variant->is_active && $variant->product_id === $product->id))
@@ -196,11 +205,12 @@ class CartService
             product: $product,
             variant: $variant,
             quantity: $quantity,
-            unitPrice: $offer ?? ($variant->price ?? $product->price),
-            compareAtPrice: $offer !== null ? ($variant->price ?? $product->price) : ($variant ? $variant->compare_at_price : $product->compare_at_price),
+            unitPrice: $offer ?? $flashPrice ?? ($variant->price ?? $product->price),
+            compareAtPrice: $offer !== null || $flashPrice !== null ? ($variant->price ?? $product->price) : ($variant ? $variant->compare_at_price : $product->compare_at_price),
             available: $available,
             purchasable: $purchasable,
             landingPageId: $offer !== null ? $landingPageId : null,
+            flashSaleId: $flashSale?->id,
         );
     }
 

@@ -142,6 +142,16 @@ class Business extends Component
         $this->redirectRoute('admin.settings.business', navigate: true);
     }
 
+    /** Back to the shipped brand colours (config defaults), saved at once. */
+    public function resetColors(SettingsRepository $settings, AuditLogger $audit): void
+    {
+        $this->authorize(P::ManageSettings->value);
+        $this->form['primary_color'] = (string) config('hellosquare.business.primary_color', '#065F46');
+        $this->form['accent_color'] = (string) config('hellosquare.business.accent_color', '#0B7A55');
+
+        $this->save($settings, $audit);
+    }
+
     public function removeLogo(SettingsRepository $settings): void
     {
         $this->authorize(P::ManageSettings->value);

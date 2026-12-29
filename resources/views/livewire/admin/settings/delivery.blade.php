@@ -90,6 +90,12 @@
                             <input id="freeOver" class="input" type="text" inputmode="numeric" wire:model="freeOver" placeholder="2500">
                         </x-admin.settings-field>
                     @endif
+                    <x-admin.settings-field label="Weight charge — per kg (৳)" for="weightPerKg" error="weightPerKg" help="Added on top of the area charge for heavy parcels. Leave empty to switch weight charges off.">
+                        <input id="weightPerKg" class="input" type="text" inputmode="decimal" wire:model="weightPerKg" placeholder="e.g. 20">
+                    </x-admin.settings-field>
+                    <x-admin.settings-field label="Free weight (grams)" for="weightFreeGrams" error="weightFreeGrams" help="The first grams of every parcel are free — usually the first 500 g. Products without a saved weight count as 500 g each.">
+                        <input id="weightFreeGrams" class="input" type="number" min="0" max="100000" wire:model="weightFreeGrams" placeholder="500">
+                    </x-admin.settings-field>
                     <div class="row" title="Set which methods are on in Settings → Payments"><div style="min-width:0"><p class="v">Allow customers to pick payment</p><p class="help">Customers choose from the methods turned on in <a href="{{ route('admin.settings.payments') }}" wire:navigate class="link">Payments</a>.</p></div><label class="swl"><input type="checkbox" checked disabled aria-label="Allow customers to pick payment"><span class="sw"></span></label></div>
                 </x-admin.settings-card>
             </div>

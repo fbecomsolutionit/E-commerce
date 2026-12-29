@@ -1,11 +1,12 @@
 @php
-    $swatches = ['#065F46', '#0B7A55', '#064E3B', '#12805C', '#3B59E4', '#02061D'];
+    $swatches = ['#065F46', '#0B7A55', '#9127B1', '#651B9F', '#064E3B', '#12805C', '#3B59E4', '#02061D'];
     if (! isset($currencies[strtoupper($form['currency'] ?? '')]) && filled($form['currency'] ?? null)) {
         $currencies[strtoupper($form['currency'])] = strtoupper($form['currency']).' ('.($form['currency_symbol'] ?? '').')';
     }
     $tzHours = now()->getOffset() / 3600;
     $tzOffset = $tzHours == 0 ? '' : ($tzHours > 0 ? '+' : '-').rtrim(rtrim(number_format(abs($tzHours), 2), '0'), '.');
     $preview = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($form['primary_color'] ?? '')) ? $form['primary_color'] : null;
+    $accentPreview = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($form['accent_color'] ?? '')) ? $form['accent_color'] : null;
 @endphp
 <div style="display:flex;flex-direction:column;gap:20px">
     <div data-page-head style="display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end"><div style="display:flex;flex-direction:column;gap:4px"><h1 class="h1">Business</h1></div><div style="display:flex;gap:12px;flex-wrap:wrap"></div></div>
@@ -126,19 +127,23 @@
                     <p class="help" wire:loading wire:target="logo,favicon">Uploading…</p>
                 </x-admin.settings-card>
 
-                <x-admin.settings-card title="Brand colour">
+                <x-admin.settings-card title="ব্র্যান্ড কালার (Brand colour)">
                     <div style="display:flex;gap:10px;flex-wrap:wrap" role="group" aria-label="Quick colours">
                         @foreach ($swatches as $hex)
                             <button type="button" wire:click="$set('form.primary_color', '{{ $hex }}')" @class(['swatch', 'on' => strtolower($form['primary_color'] ?? '') === strtolower($hex)]) style="background:{{ $hex }}" aria-label="Use {{ $hex }}"></button>
                         @endforeach
                     </div>
-                    <x-admin.settings-field label="Hex" for="f-primary_color" error="form.primary_color">
-                        <input id="f-primary_color" class="input" type="text" wire:model.live.debounce.500ms="form.primary_color" maxlength="7">
+                    <x-admin.settings-field as="div" label="Primary colour" for="f-primary_color" error="form.primary_color">
+                        <div style="display:flex;gap:8px">
+                            <input type="color" wire:model.live="form.primary_color" class="input" style="width:52px;padding:4px;cursor:pointer" aria-label="Primary colour picker">
+                            <input id="f-primary_color" class="input" type="text" wire:model.live.debounce.500ms="form.primary_color" maxlength="7">
+                        </div>
                     </x-admin.settings-field>
-                    <p class="help">Your shop’s buttons, links and badges use this colour. The admin dashboard uses the MasteryX deep green.</p>
+                    <p class="help">Your shop’s buttons, links and badges — and the admin dashboard — use these colours. They change as soon as you save.</p>
                     @if ($preview)
-                        <div class="brand-preview" style="display:flex;gap:10px;flex-wrap:wrap;--brand: {{ $preview }}"><span class="btn btn-primary">Primary button</span><span class="btn btn-outline">Outline</span></div>
+                        <div class="brand-preview" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;--brand: {{ $preview }};--accent: {{ $accentPreview ?? '#0B7A55' }}"><span class="btn btn-primary">Primary button</span><span class="btn btn-outline">Outline</span><span class="chip no-dot" style="background:var(--accent);color:#fff">Highlight</span></div>
                     @endif
+                    <div><button type="button" wire:click="resetColors" wire:confirm="Back to the default brand colours (#065F46 / #0B7A55)?" class="btn btn-ghost btn-sm">ডিফল্ট রঙে ফেরত (Reset to default)</button></div>
                     {{-- Extra (not in the design): the highlight colour for offers and badges. --}}
                     <x-admin.settings-field as="div" label="Highlight colour (offers, badges)" for="f-accent_color" error="form.accent_color">
                         <div style="display:flex;gap:8px">

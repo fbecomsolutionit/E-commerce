@@ -2,7 +2,10 @@
 
 namespace App\Domain\Shipping;
 
+use App\Domain\Cart\CartLine;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Models\ProductVariant;
+use App\Domain\Orders\Models\Order;
 use App\Domain\Shipping\Models\DeliveryZone;
 use App\Domain\Shipping\Models\District;
 use App\Domain\Shipping\Models\Thana;
@@ -13,6 +16,57 @@ use App\Domain\Shipping\Models\Thana;
  */
 class DeliveryCalculator
 {
+    /** Weight (grams) of one item whose product has no weight saved — the same 0.5 kg the couriers used to be told for every item. */
+    public const DEFAULT_UNIT_WEIGHT_GRAMS = 500;
+
+    /** Weight of one unit: the variant's weight, else the product's, else the default. */
+    public static function unitWeightGrams(?ProductVariant $variant, ?Product $product): int
+    {
+        return max(0, (int) ($variant?->weight_grams ?? $product?->weight_grams ?? self::DEFAULT_UNIT_WEIGHT_GRAMS));
+    }
+
+    /** Total weight in grams of cart lines (variant/product weight × quantity). */
+    public function totalWeightGrams(iterable $lines): int
+    {
+        $total = 0;
+        foreach ($lines as $line) {
+            $total += self::unitWeightGrams($line->variant ?? null, $line->product) * max(0, (int) $line->quantity);
+        }
+
+        return $total;
+    }
+
+    /** Total weight in grams of an order, resolved from its items' products/variants. */
+    public static function orderWeightGrams(Order $order): int
+    {
+        $order->loadMissing(['items.product', 'items.variant']);
+        $total = 0;
+        foreach ($order->items as $item) {
+            $total += self::unitWeightGrams($item->variant, $item->product) * max(0, (int) $item->quantity);
+        }
+
+        return $total;
+    }
+
+    /**
+     * Extra delivery charge (poisha) for the parcel's weight, from
+     * Settings → Delivery & checkout: the first `checkout.weight_free_grams`
+     * grams are free, then `checkout.weight_per_kg` per started kg.
+     * 0 when the per-kg rate is off (empty).
+     */
+    public function weightCharge(int $totalGrams): int
+    {
+        $perKg = max(0, (int) settings('checkout.weight_per_kg', 0));
+        if ($perKg <= 0 || $totalGrams <= 0) {
+            return 0;
+        }
+        $billable = max(0, $totalGrams - max(0, (int) settings('checkout.weight_free_grams', self::DEFAULT_UNIT_WEIGHT_GRAMS)));
+        if ($billable <= 0) {
+            return 0;
+        }
+
+        return (int) ceil($billable / 1000) * $perKg;
+    }
     public function zoneFor(?int $districtId, ?int $thanaId): ?DeliveryZone
     {
         if ($thanaId) {
@@ -92,6 +146,28 @@ class DeliveryCalculator
         }
 
         return max($charges);
+    }
+
+    /**
+     * chargeFor() plus the weight charge for these cart lines. The weight
+     * charge never applies to a free delivery (coupon, landing page or above
+     * a free-delivery threshold): free stays free.
+     * Returns null when the charge depends on an address that is not known yet.
+     *
+     * @param  iterable<CartLine>  $lines
+     */
+    public function chargeForLines(?DeliveryZone $zone, iterable $lines, int $subtotal, bool $freeDelivery = false): ?int
+    {
+        $list = [];
+        foreach ($lines as $line) {
+            $list[] = $line;
+        }
+        $base = $this->chargeFor($zone, array_map(fn (CartLine $l) => $l->product, $list), $subtotal, $freeDelivery);
+        if ($base === null || $base === 0) {
+            return $base;
+        }
+
+        return $base + $this->weightCharge($this->totalWeightGrams($list));
     }
 
     /** Shop-wide "free delivery over" in poisha (0 = off). */

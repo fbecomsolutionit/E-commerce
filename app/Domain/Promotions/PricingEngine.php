@@ -67,8 +67,9 @@ class PricingEngine
         }
 
         $discountTotal = min($subtotal, array_sum(array_column($discounts, 'amount')));
-        // Each product's own delivery setting (shop default / free / fixed) is applied here.
-        $deliveryCharge = $this->delivery->chargeFor($zone, $lines->map(fn (CartLine $l) => $l->product), $subtotal - $discountTotal, $freeDelivery);
+        // Each product's own delivery setting (shop default / free / fixed) is applied here,
+        // plus the weight charge for the parcel (see DeliveryCalculator::chargeForLines).
+        $deliveryCharge = $this->delivery->chargeForLines($zone, $lines, $subtotal - $discountTotal, $freeDelivery);
 
         return new Quote($lines, $subtotal, $discounts, $discountTotal, $freeDelivery, $deliveryCharge, $zone, $coupon, $couponError);
     }

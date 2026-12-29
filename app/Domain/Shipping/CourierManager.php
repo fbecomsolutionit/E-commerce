@@ -8,6 +8,7 @@ use App\Domain\Shipping\Couriers\CourierException;
 use App\Domain\Shipping\Couriers\CourierProvider;
 use App\Domain\Shipping\Couriers\MockCourier;
 use App\Domain\Shipping\Couriers\PathaoCourier;
+use App\Domain\Shipping\Couriers\RedXCourier;
 use App\Domain\Shipping\Couriers\SteadfastCourier;
 
 /** Builds courier drivers from settings (credentials from Settings → Couriers or .env). */
@@ -39,6 +40,11 @@ class CourierManager
                 'sandbox' => (bool) settings('couriers.carrybee_sandbox', false),
                 'webhook_secret' => settings('couriers.carrybee_webhook_secret'),
             ]),
+            'redx' => new RedXCourier([
+                'api_token' => settings('couriers.redx_api_token'),
+                'store_id' => settings('couriers.redx_store_id'),
+                'sandbox' => (bool) settings('couriers.redx_sandbox', false),
+            ]),
         ];
 
         if (AppMode::isDemo()) {
@@ -53,7 +59,8 @@ class CourierManager
     {
         return array_filter(
             $this->drivers(),
-            fn (CourierProvider $d, string $key) => $d->isConfigured() && (bool) settings('couriers.'.$key.'_enabled', true),
+            // RedX is off until the owner switches it on (new courier: never book by surprise).
+            fn (CourierProvider $d, string $key) => $d->isConfigured() && (bool) settings('couriers.'.$key.'_enabled', $key !== 'redx'),
             ARRAY_FILTER_USE_BOTH,
         );
     }

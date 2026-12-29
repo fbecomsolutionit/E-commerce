@@ -49,6 +49,12 @@ Route::livewire('/products/{product}/page', Admin\Products\PageDesign::class)
 Route::livewire('/categories', Admin\Categories\Index::class)
     ->middleware('can:'.P::ManageCategories->value)
     ->name('categories.index');
+Route::livewire('/brands', Admin\Catalog\Brands::class)
+    ->middleware('can:'.P::ManageProducts->value)
+    ->name('brands.index');
+Route::livewire('/inventory', Admin\Inventory\Index::class)
+    ->middleware('can:'.P::ManageInventory->value)
+    ->name('inventory.index');
 
 // Media library
 Route::livewire('/media', Admin\Media\Index::class)
@@ -68,6 +74,26 @@ Route::livewire('/reports', Admin\Reports\Index::class)
 Route::livewire('/expenses', Admin\Reports\Expenses::class)
     ->middleware('can:'.P::ManageExpenses->value)
     ->name('expenses.index');
+// Accounts (Phase B5): cash accounts, due ledger, journal, cash-flow report
+Route::livewire('/accounts/cash', Admin\Reports\CashAccounts::class)
+    ->middleware('can:'.P::ManageExpenses->value)
+    ->name('accounts.cash');
+Route::livewire('/accounts/due', Admin\Reports\DueLedger::class)
+    ->middleware('can:'.P::ManageExpenses->value)
+    ->name('accounts.due');
+Route::livewire('/accounts/journal', Admin\Reports\Journal::class)
+    ->middleware('can:'.P::ManageExpenses->value)
+    ->name('accounts.journal');
+Route::livewire('/reports/cash-flow', Admin\Reports\CashFlow::class)
+    ->middleware('can:'.P::ViewProfit->value)
+    ->name('reports.cash-flow');
+// Purchasing: suppliers + purchase orders (stock comes in through these).
+Route::livewire('/suppliers', Admin\Purchasing\Suppliers::class)
+    ->middleware('can:'.P::ManageInventory->value)
+    ->name('suppliers.index');
+Route::livewire('/purchase-orders', Admin\Purchasing\Purchases::class)
+    ->middleware('can:'.P::ManageInventory->value)
+    ->name('purchases.index');
 
 // Orders & customers
 Route::livewire('/orders', Admin\Orders\Index::class)
@@ -97,6 +123,10 @@ Route::livewire('/orders/{order}/edit', Admin\Orders\Edit::class)
 Route::livewire('/orders/{order}', Admin\Orders\Show::class)
     ->middleware('can:'.P::ManageOrders->value)
     ->name('orders.show');
+// POS: fast counter sales. Same permission as creating an order by hand.
+Route::livewire('/pos', Admin\Pos\Terminal::class)
+    ->middleware('can:'.P::CreateOrders->value)
+    ->name('pos');
 Route::livewire('/customers', Admin\Customers\Index::class)
     ->middleware('can:'.P::ManageCustomers->value)
     ->name('customers.index');
@@ -109,6 +139,10 @@ Route::livewire('/customers/carts-wishlists', Admin\Customers\CartsWishlists::cl
 Route::livewire('/customers/{customer}', Admin\Customers\Show::class)
     ->middleware('can:'.P::ManageCustomers->value)
     ->name('customers.show');
+// Customer groups (Phase B1)
+Route::livewire('/customers/groups', Admin\Customers\Groups::class)
+    ->middleware('can:'.P::ManageCustomers->value)
+    ->name('customers.groups');
 // Incomplete checkouts live on the orders page now (Incomplete tab); old links and bookmarks land there.
 Route::get('/incomplete-checkouts', fn () => redirect()->route('admin.orders.index', ['status' => 'incomplete']))->name('checkouts.index');
 Route::livewire('/settings/delivery', Admin\Settings\Delivery::class)
@@ -134,9 +168,16 @@ Route::middleware('can:'.P::ManageLandingPages->value)->group(function () {
 Route::livewire('/coupons', Admin\Marketing\Coupons::class)
     ->middleware('can:'.P::ManageCoupons->value)
     ->name('coupons.index');
+// Promo SMS campaigns (Phase B1, feature 30)
+Route::livewire('/marketing/sms-campaigns', Admin\Marketing\SmsCampaigns::class)
+    ->middleware('can:'.P::ManageSms->value)
+    ->name('marketing.sms-campaigns');
 Route::livewire('/offers', Admin\Marketing\Offers::class)
     ->middleware('can:'.P::ManageCoupons->value)
     ->name('offers.index');
+Route::livewire('/flash-sales', Admin\Marketing\FlashSales::class)
+    ->middleware('can:'.P::ManageCoupons->value)
+    ->name('flash-sales.index');
 
 Route::livewire('/settings/couriers', Admin\Settings\Couriers::class)
     ->middleware('can:'.P::ManageCourierIntegrations->value)

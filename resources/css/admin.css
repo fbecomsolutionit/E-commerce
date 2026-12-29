@@ -206,6 +206,7 @@
 .hs .c-cancelled { background: color-mix(in oklab, var(--bad) 20%, transparent); color: var(--ink); }
 .hs .c-cancelled::before { background: var(--bad); }
 .hs .c-failed { background: #D92D20; color: #fff; }
+.hs .c-red { background: #D92D20; color: #fff; }
 .hs .c-returned { background: color-mix(in oklab, var(--accent) 26%, transparent); color: var(--ink); }
 .hs .c-returned::before { background: var(--accent); }
 .hs .c-paid { background: var(--good); color: #03281A; }
@@ -541,12 +542,15 @@
 .hs nav[role="navigation"] p { color: var(--muted); }
 
 /*
- * Admin colours are fixed to the MasteryX deep green (#065F46): the admin keeps its look
- * even if the storefront colours are changed later. The shop colour from Settings → Business still drives the storefront.
- * Unlayered and on html.hs so it wins over x-brand-style's :root values.
+ * Default brand colours (HelloSquare deep green). x-brand-style (:root,
+ * after this sheet in the admin/guest layouts) overrides these with the
+ * colours from Settings → Business, so the admin follows the shop's brand
+ * with no code deploy. Pages without brand-style (web setup, before any
+ * settings exist) keep this default. (Previously an html.hs block pinned
+ * the admin to #065F46 with higher specificity than :root, so the admin
+ * stayed green whatever the owner chose in Settings.)
  */
-html.hs { --brand: #065F46; --accent: #065F46; --link: color-mix(in oklab, #065F46 62%, black); --active: color-mix(in oklab, #065F46 13%, white); }
-html.hs.dark { --link: color-mix(in oklab, #065F46 78%, white); --active: #303338; }
+:root { --brand: #065F46; --accent: #0B7A55; }
 
 /* Top bar menus (bell, account) on phones: full width under the top bar, never off screen. */
 @media (max-width: 699px) {

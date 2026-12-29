@@ -1,7 +1,7 @@
 @php
-    $titles = ['bkash' => ['bKash', 'Customers pay in the bKash app'], 'sslcommerz' => ['SSLCommerz', 'Cards and mobile banking'], 'aamarpay' => ['aamarPay', 'Cards and mobile banking']];
-    // Design order: Cash on delivery, bKash, Nagad, SSLCommerz. aamarPay and manual payment follow as extras.
-    $order = ['bkash', 'nagad', 'sslcommerz', 'aamarpay'];
+    $titles = ['bkash' => ['bKash', 'Customers pay in the bKash app'], 'nagad' => ['Nagad', 'Customers pay in the Nagad app'], 'rocket' => ['Rocket', 'Customers pay with DBBL Rocket'], 'sslcommerz' => ['SSLCommerz', 'Cards and mobile banking'], 'aamarpay' => ['aamarPay', 'Cards and mobile banking']];
+    // Design order: Cash on delivery, bKash, Nagad, Rocket, SSLCommerz. aamarPay and manual payment follow as extras.
+    $order = ['bkash', 'nagad', 'rocket', 'sslcommerz', 'aamarpay'];
 @endphp
 <div style="display:flex;flex-direction:column;gap:20px">
     <div data-page-head style="display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end"><div style="display:flex;flex-direction:column;gap:4px"><h1 class="h1">Payments</h1></div><div style="display:flex;gap:12px;flex-wrap:wrap"></div></div>
@@ -27,15 +27,6 @@
             </x-admin.settings-card>
 
             @foreach ($order as $gateway)
-                @if ($gateway === 'nagad')
-                    <x-admin.settings-card wire:key="gw-nagad">
-                        <x-slot:head><span style="display:flex;gap:10px;align-items:center">Nagad</span></x-slot:head>
-                        <div style="display:flex;justify-content:space-between;gap:12px;align-items:center" title="Coming soon"><span class="sub">Nagad online payment is coming soon</span><label class="swl"><input type="checkbox" disabled aria-label="Enable Nagad (coming soon)"><span class="sw"></span></label></div>
-                        <label class="field" title="Coming soon"><span>Number</span><input class="input" type="text" value="" disabled></label>
-                        <p class="help">Meanwhile, customers can pay by Nagad Send Money: switch on <b>Manual payment</b> below and add your Nagad number.</p>
-                    </x-admin.settings-card>
-                    @continue
-                @endif
                 @php $fields = $groups[$gateway]; @endphp
                 <x-admin.settings-card wire:key="gw-{{ $gateway }}">
                     <x-slot:head><span style="display:flex;gap:10px;align-items:center">{{ $titles[$gateway][0] }} @if ($drivers[$gateway]->isConfigured())<span class="chip c-delivered">Credentials set</span>@else<span class="chip c-draft">Not set up</span>@endif</span></x-slot:head>
@@ -46,6 +37,8 @@
                             <x-admin.settings-field :label="$m['label']" for="p-{{ $key }}" error="values.{{ $key }}" wire:key="pf-{{ $key }}">
                                 @if ($m['env'])
                                     <input class="input" type="text" value="Set in the .env file" disabled>
+                                @elseif (in_array($key, ['nagad_merchant_private_key', 'nagad_public_key'], true))
+                                    <textarea id="p-{{ $key }}" class="input" rows="3" wire:model="values.{{ $key }}" autocomplete="off" placeholder="-----BEGIN {{ $key === 'nagad_merchant_private_key' ? 'PRIVATE' : 'PUBLIC' }} KEY-----" style="font-family:monospace;font-size:12px"></textarea>
                                 @else
                                     <input id="p-{{ $key }}" class="input" type="{{ $m['secret'] ? 'password' : 'text' }}" wire:model="values.{{ $key }}" autocomplete="off" placeholder="{{ $m['secret'] && $m['saved'] ? '•••••••• saved — type to replace' : '' }}">
                                 @endif
@@ -58,6 +51,16 @@
                     @elseif ($gateway === 'aamarpay')
                         <x-admin.settings-switch label="Sandbox (test) mode" wire:model="aamarSandbox" />
                         <p class="help">aamarPay has no refund API: refunds are done in their panel and recorded here.</p>
+                    @elseif ($gateway === 'nagad')
+                        <p class="help">PGW checkout. The default URL is Nagad's sandbox; Nagad sends the live URL with your live credentials. Paste the full PEM keys from the Nagad merchant portal — your private key, and Nagad's public key. Nagad has no refund API: refunds are done in the Nagad merchant portal and recorded here.</p>
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+                            <button type="button" class="btn btn-outline btn-sm" wire:click="testNagad" wire:loading.attr="disabled" wire:target="testNagad">Test connection</button>
+                        </div>
+                        @if ($nagadTest)
+                            <p class="help" role="status" style="color:{{ $nagadTest['ok'] ? 'var(--ok, #047857)' : 'var(--err, #b91c1c)' }}">{{ $nagadTest['message'] }}</p>
+                        @endif
+                    @elseif ($gateway === 'rocket')
+                        <p class="help">DBBL does not publish a public Rocket merchant API, so online Rocket payment is not wired up yet. Save the Biller ID, Terminal ID and password from the DBBL merchant portal, then ask DBBL for the merchant API details — the gateway stays off at checkout until then. Rocket Send Money still works through <b>Manual payment</b> below.</p>
                     @else
                         <p class="help">Tokenized Checkout. The default URL is bKash's sandbox; bKash sends the live URL with your live credentials.</p>
                         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">

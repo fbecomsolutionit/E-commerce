@@ -2,6 +2,16 @@
     use App\Domain\Support\Money;
     $mainImage = $product->images->first();
     $category = $product->categories->first();
+    // B2a: the gallery starts on the pre-selected variation's photo (same pick
+    // as ProductPurchase::mount: ?variant=, else first in-stock, else first).
+    $initialVariant = $product->isVariable()
+        ? ($product->variants->firstWhere('id', (int) request()->query('variant', 0))
+            ?? $product->variants->first(fn ($v) => $product->sellsWithoutStock() || $v->stock > 0)
+            ?? $product->variants->first())
+        : null;
+    $initialImageIndex = $initialVariant?->image_id
+        ? max(0, (int) $product->images->search(fn ($i) => $i->id === $initialVariant->image_id))
+        : 0;
     $available = $product->isVariable() ? null : $product->availableStock();
     $youtubeId = $product->youtubeId();
     $phone = settings('business.phone');
@@ -87,7 +97,9 @@
         <div class="-mx-[14px] rounded-xl bg-white px-[14px] py-2 shadow-[0_2px_4px_rgba(0,0,0,.10)] sm:mx-0 sm:p-6">
             <div class="grid grid-cols-[50px_minmax(0,1fr)] gap-x-[18px] gap-y-4 lg:grid-cols-[80px_minmax(0,590px)_minmax(0,1fr)] lg:gap-x-4 lg:gap-y-6 xl:gap-x-[17px]">
                 @php $count = $product->images->count(); @endphp
-                <div x-data="{ active: 0, n: {{ max(1, $count) }} }" class="contents">
+                <div x-data="{ active: {{ $initialImageIndex }}, n: {{ max(1, $count) }}, imageIds: @js($product->images->pluck('id')->all()) }"
+                     @variant-image.window="if ($event.detail.imageId) { const i = imageIds.indexOf($event.detail.imageId); if (i >= 0) active = i; }"
+                     class="contents">
                     {{-- Thumbnails: a column left of the main image on every screen size --}}
                     @if ($count > 0)
                         <div class="flex flex-col gap-2.5 pt-[18px] lg:pt-[17px]">
@@ -125,6 +137,8 @@
                             <x-stars :rating="$product->rating_avg / 100" /> {{ __(':count reviews', ['count' => $product->review_count]) }}
                         </a>
                     @endif
+                    {{-- Flash sale for this product (price, countdown, stock bar) — the cart charges it while live. --}}
+                    @include('storefront.partials.flash-badge', ['product' => $product])
                     <div id="buy" class="mt-2 scroll-mt-4 sm:mt-3">
                         <livewire:storefront.product-purchase :product-id="$product->id" />
                     </div>

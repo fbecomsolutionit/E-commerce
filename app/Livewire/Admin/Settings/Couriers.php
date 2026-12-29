@@ -9,6 +9,7 @@ use App\Domain\Shipping\CourierManager;
 use App\Domain\Shipping\Couriers\CarrybeeCourier;
 use App\Domain\Shipping\Couriers\CourierException;
 use App\Domain\Shipping\Couriers\PathaoCourier;
+use App\Domain\Shipping\Couriers\RedXCourier;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -42,15 +43,19 @@ class Couriers extends Component
         'carrybee_client_context' => ['Carrybee Client Context', true],
         'carrybee_store_id' => ['Carrybee store ID', false],
         'carrybee_webhook_secret' => ['Carrybee webhook secret (from its Webhook Integration page)', true],
+        'redx_api_token' => ['RedX API access token (JWT)', true],
+        'redx_store_id' => ['RedX pickup store ID', false],
     ];
 
-    private const COURIERS = ['steadfast', 'pathao', 'carrybee'];
+    private const COURIERS = ['steadfast', 'pathao', 'carrybee', 'redx'];
 
     public array $values = [];
 
     public bool $pathaoSandbox = false;
 
     public bool $carrybeeSandbox = false;
+
+    public bool $redxSandbox = false;
 
     public string $default = '';
 
@@ -71,9 +76,11 @@ class Couriers extends Component
         }
         $this->pathaoSandbox = (bool) $settings->get('couriers.pathao_sandbox', false);
         $this->carrybeeSandbox = (bool) $settings->get('couriers.carrybee_sandbox', false);
+        $this->redxSandbox = (bool) $settings->get('couriers.redx_sandbox', false);
         $this->default = (string) $settings->get('couriers.default', '');
         foreach (self::COURIERS as $courier) {
-            $this->enabled[$courier] = (bool) $settings->get('couriers.'.$courier.'_enabled', true);
+            // RedX is off until the owner switches it on (new courier: never book by surprise).
+            $this->enabled[$courier] = (bool) $settings->get('couriers.'.$courier.'_enabled', $courier !== 'redx');
         }
     }
 
@@ -83,6 +90,7 @@ class Couriers extends Component
         $this->validate([
             'values.*' => ['nullable', 'string', 'max:255'],
             'values.pathao_store_id' => ['nullable', 'integer'],
+            'values.redx_store_id' => ['nullable', 'integer'],
             'default' => ['nullable', Rule::in(array_keys($couriers->drivers()))],
             'enabled' => ['array'],
             'enabled.*' => ['boolean'],
@@ -102,10 +110,11 @@ class Couriers extends Component
         }
         $settings->set('couriers.pathao_sandbox', $this->pathaoSandbox);
         $settings->set('couriers.carrybee_sandbox', $this->carrybeeSandbox);
+        $settings->set('couriers.redx_sandbox', $this->redxSandbox);
         $settings->set('couriers.default', $this->default ?: null);
         // Only the known couriers, whatever else the browser sends.
         foreach (self::COURIERS as $courier) {
-            $settings->set('couriers.'.$courier.'_enabled', (bool) ($this->enabled[$courier] ?? true));
+            $settings->set('couriers.'.$courier.'_enabled', (bool) ($this->enabled[$courier] ?? $courier !== 'redx'));
         }
 
         foreach (self::FIELDS as $key => [$label, $secret]) {
@@ -123,7 +132,7 @@ class Couriers extends Component
         try {
             $driver = $couriers->driver($courier);
             $this->testResults[$courier] = ['ok' => true, 'message' => $driver->testConnection()];
-            if ($driver instanceof PathaoCourier || $driver instanceof CarrybeeCourier) {
+            if ($driver instanceof PathaoCourier || $driver instanceof CarrybeeCourier || $driver instanceof RedXCourier) {
                 $this->stores[$courier] = $driver->stores();
                 $active = array_values(array_filter($this->stores[$courier], fn ($s) => $s['active']));
                 // One store and none chosen yet: use it, so the owner does not have to look up its ID.
@@ -174,6 +183,7 @@ class Couriers extends Component
                 'steadfast' => route('webhooks.courier', ['courier' => 'steadfast', 'token' => $couriers->webhookToken('steadfast')]),
                 'pathao' => route('webhooks.courier', ['courier' => 'pathao', 'token' => $couriers->webhookToken('pathao')]),
                 'carrybee' => route('webhooks.courier', ['courier' => 'carrybee', 'token' => $couriers->webhookToken('carrybee')]),
+                'redx' => route('webhooks.courier', ['courier' => 'redx', 'token' => $couriers->webhookToken('redx')]),
             ],
         ]);
     }

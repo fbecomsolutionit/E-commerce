@@ -3,6 +3,7 @@
 namespace App\Domain\Shipping\Couriers;
 
 use App\Domain\Orders\Models\Order;
+use App\Domain\Shipping\DeliveryCalculator;
 use App\Domain\Shipping\Enums\ShipmentStatus;
 use App\Domain\Shipping\Models\Shipment;
 use App\Domain\Support\Phone;
@@ -156,7 +157,7 @@ class CarrybeeCourier implements CourierProvider
             'recipient_address' => Str::limit(str_pad($address, 10, '.'), 200, ''),
             'special_instruction' => Str::limit((string) $order->customer_note, 250, ''),
             'product_description' => Str::limit($order->items->map(fn ($i) => $i->quantity.'x '.$i->name)->implode(', '), 250, ''),
-            'item_weight' => max(1, min(25000, $quantity * 500)),
+            'item_weight' => max(1, min(25000, DeliveryCalculator::orderWeightGrams($order))),
             'item_quantity' => $quantity,
             'collectable_amount' => min(100000, (int) round($order->amountDue() / 100)),
         ], fn ($v) => $v !== '')));
