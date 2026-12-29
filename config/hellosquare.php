@@ -32,7 +32,7 @@ return [
 
     // "Support HelloSquare" link at the bottom of the admin menu (opens the project's support page in a new tab).
     // Set HELLOSQUARE_SUPPORT_URL= (empty) in .env to hide it.
-    'support_url' => env('HELLOSQUARE_SUPPORT_URL', 'https://jahidsinha.com/cha/'),
+    'support_url' => env('HELLOSQUARE_SUPPORT_URL', 'https://wa.me/8801835407350'),
 
     // URL path of the admin panel, e.g. https://shop.com/admin
     'admin_path' => trim(env('ADMIN_PATH', 'admin'), '/') ?: 'admin',
