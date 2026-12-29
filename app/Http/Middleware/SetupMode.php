@@ -21,6 +21,6 @@ class SetupMode
             return redirect('/setup');
         }
 
-        abort(503, 'HelloSquare is being set up.');
+        abort(503, 'FB Ecom Solution IT is being set up.');
     }
 }
