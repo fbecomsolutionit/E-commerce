@@ -27,16 +27,20 @@ class OrderSource
 
     /**
      * key: facebook, instagram, google, youtube, tiktok, whatsapp, staff, agent, landing or web.
-     * kind: Paid, Organic, Staff, Phone order or AI agent.
+     * kind: Paid, Organic, Staff, Phone order, POS sale or AI agent.
      *
      * @return array{key: string, label: string, kind: string, title: string}
      */
     public static function of(Order $order, ?string $creatorName = null): array
     {
-        if (in_array($order->source, ['admin', 'phone'], true)) {
+        if (in_array($order->source, ['admin', 'phone', 'pos'], true)) {
             $label = $creatorName ? 'Added by '.$creatorName : 'Added by staff';
 
-            return ['key' => 'staff', 'label' => $label, 'kind' => $order->source === 'phone' ? 'Phone order' : 'Staff', 'title' => $label];
+            return ['key' => 'staff', 'label' => $label, 'kind' => match ($order->source) {
+                'phone' => 'Phone order',
+                'pos' => 'POS sale',
+                default => 'Staff',
+            }, 'title' => $label];
         }
 
         // Placed by an AI assistant for the shopper: through the agent ordering API / MCP, or an agent
