@@ -78,6 +78,21 @@
                     <button type="submit" class="btn btn-ghost btn-sm">Save notes</button>
                 </div>
             </form>
+
+            {{-- Customer groups (Phase B1): manual assignment --}}
+            <form wire:submit="saveGroups" class="card">
+                <div class="card-h">Groups</div>
+                <div style="padding:20px;display:flex;flex-direction:column;gap:12px;align-items:flex-start">
+                    @if ($allGroups->isEmpty())
+                        <p class="help">No groups yet. <a href="{{ route('admin.customers.groups') }}" wire:navigate>Create one</a> to sort customers (VIP, Wholesale…) and send them promo SMS.</p>
+                    @else
+                        @foreach ($allGroups as $g)
+                            <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="cb" value="{{ $g->id }}" wire:model.live="groupIds"><span class="chip" style="border-color:{{ $g->color }};color:{{ $g->color }}">{{ $g->name }}</span>@if ($g->hasAutoRule())<span class="help">auto: {{ $g->ruleLabel() }}</span>@endif</label>
+                        @endforeach
+                        <button type="submit" class="btn btn-ghost btn-sm">Save groups</button>
+                    @endif
+                </div>
+            </form>
         </div>
 
         <div style="flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:20px">

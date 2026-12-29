@@ -9,6 +9,7 @@ use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Enums\ProductType;
 use App\Domain\Catalog\FeaturedProducts;
 use App\Domain\Catalog\Jobs\NotifyProductAlerts;
+use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductAlert;
@@ -51,6 +52,9 @@ class Form extends Component
     public string $name = '';
 
     public string $brand = '';
+
+    /** Managed brand (B2b); the text brand above stays as the legacy fallback. */
+    public ?int $brandId = null;
 
     public string $slug = '';
 
@@ -113,7 +117,7 @@ class Form extends Component
     /** @var list<array{name: string, values: string}> */
     public array $options = [];
 
-    /** @var array<int, array<string, mixed>> rows edited in the browser (id, title, values, sku, price, compareAtPrice, stock, isActive) */
+    /** @var array<int, array<string, mixed>> rows edited in the browser (id, title, values, sku, price, compareAtPrice, stock, isActive, imageId) */
     public array $variants = [];
 
     /** @var list<array{productId: int|string|null, variantId: int|string|null, quantity: int|string}> */
@@ -150,6 +154,7 @@ class Form extends Component
         $this->type = $p->type->value;
         $this->name = $p->name;
         $this->brand = (string) $p->brand;
+        $this->brandId = $p->brand_id;
         $this->slug = $p->slug;
         $this->customPath = (string) $p->custom_path;
         $this->sku = (string) $p->sku;
@@ -193,6 +198,7 @@ class Form extends Component
             'costPrice' => Money::toInput($v->cost_price),
             'stock' => (string) $v->stock,
             'isActive' => $v->is_active,
+            'imageId' => $v->image_id,
         ])->all();
 
         $this->bundleItems = $p->bundleItems->map(fn ($b) => [
@@ -325,7 +331,7 @@ class Form extends Component
 
             return $existing->has($title) ? [...$existing[$title], 'values' => $values] : [
                 'id' => null, 'title' => $title, 'values' => $values, 'sku' => '',
-                'price' => $this->price, 'compareAtPrice' => $this->compareAtPrice, 'costPrice' => $this->costPrice, 'stock' => '0', 'isActive' => true,
+                'price' => $this->price, 'compareAtPrice' => $this->compareAtPrice, 'costPrice' => $this->costPrice, 'stock' => '0', 'isActive' => true, 'imageId' => '',
             ];
         }, $combos);
         $this->resetErrorBag('options');
@@ -390,6 +396,7 @@ class Form extends Component
             'type' => ['required', Rule::enum(ProductType::class)],
             'name' => ['required', 'string', 'max:200'],
             'brand' => ['nullable', 'string', 'max:80'],
+            'brandId' => ['nullable', 'integer', Rule::exists('brands', 'id')],
             'slug' => ['nullable', 'string', 'max:200', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
             // Never a word the shop already uses, and one product per short link (ProductLinks).
             'customPath' => ['nullable', 'string', function ($attr, $value, $fail) {
@@ -447,6 +454,7 @@ class Form extends Component
             'variants.*.costPrice' => $money,
             'variants.*.stock' => ['required', 'integer', 'min:0', 'max:1000000'],
             'variants.*.isActive' => ['boolean'],
+            'variants.*.imageId' => ['nullable', 'integer', Rule::exists('product_images', 'id')],
             'bundleItems' => [$this->type === 'bundle' ? 'required' : 'nullable', 'array', 'max:20'],
             'bundleItems.*.productId' => ['required', 'integer', Rule::exists('products', 'id')->whereNull('deleted_at')->whereNot('type', 'bundle')],
             'bundleItems.*.variantId' => ['nullable', 'integer', Rule::exists('product_variants', 'id')],
@@ -618,6 +626,7 @@ class Form extends Component
                 'type' => $this->type,
                 'name' => trim($this->name),
                 'brand' => trim($this->brand) ?: null,
+                'brand_id' => $this->brandId ?: null,
                 'slug' => $this->slug,
                 'custom_path' => Str::lower(trim($this->customPath)) ?: null,
                 'sku' => $this->sku,
@@ -659,6 +668,7 @@ class Form extends Component
                 'cost_price' => $poisha((string) ($v['costPrice'] ?? '')),
                 'stock' => $variantStock($v),
                 'is_active' => (bool) ($v['isActive'] ?? true),
+                'image_id' => ! empty($v['imageId']) ? (int) $v['imageId'] : null,
             ], $this->type === 'variable' ? $this->variants : []),
             'bundle_items' => array_map(fn ($b) => [
                 'product_id' => (int) $b['productId'],
@@ -709,6 +719,7 @@ class Form extends Component
         return view('livewire.admin.products.form', [
             'categories' => $categories,
             'pick' => $this->categoryPick($categories),
+            'brands' => Brand::query()->active()->ordered()->get(['id', 'name']),
             'components' => $components,
             'pairable' => Product::query()->where('type', 'simple')->whereKeyNot($this->productId ?? 0)->orderBy('name')->get(['id', 'name']),
             'types' => ProductType::cases(),

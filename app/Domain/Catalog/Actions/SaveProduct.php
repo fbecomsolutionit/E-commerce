@@ -25,7 +25,7 @@ use InvalidArgumentException;
  *   category_ids: list<int>
  *   tags: list<string>
  *   options: array<int, array{name: string, values: array<int, string>}>
- *   variants: array<int, array<string, mixed>> (id, title, sku, price, compare_at_price, stock, is_active, values)
+ *   variants: array<int, array<string, mixed>> (id, title, sku, price, compare_at_price, stock, is_active, values, image_id)
  *   bundle_items: array<int, array{product_id: int, variant_id?: int|null, quantity: int}>
  *   paired_product_ids: list<int> "frequently bought together" picks, in order (optional)
  */
@@ -116,6 +116,7 @@ class SaveProduct
                 'price' => (int) $data['price'],
                 'compare_at_price' => $data['compare_at_price'] ?? null,
                 'cost_price' => array_key_exists('cost_price', $data) ? $data['cost_price'] : $variant->cost_price,
+                'image_id' => $this->variantImageId($product, $data['image_id'] ?? null),
                 'is_active' => (bool) ($data['is_active'] ?? true),
                 'position' => $position,
             ]);
@@ -144,6 +145,21 @@ class SaveProduct
             'compare_at_price' => $active?->compare_at_price,
             'stock' => (int) ProductVariant::query()->where('product_id', $product->id)->sum('stock'),
         ])->save();
+    }
+
+    /**
+     * A variation's photo (B2a): only an image that belongs to this product
+     * may be used; anything else (or nothing chosen) means "no photo", so the
+     * product's own images keep showing.
+     */
+    private function variantImageId(Product $product, mixed $imageId): ?int
+    {
+        $id = (int) ($imageId ?? 0);
+        if ($id <= 0) {
+            return null;
+        }
+
+        return $product->images()->whereKey($id)->exists() ? $id : null;
     }
 
     private function clearVariants(Product $product): void

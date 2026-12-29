@@ -6,6 +6,7 @@ use App\Domain\Access\AuditLogger;
 use App\Domain\Access\Permission as P;
 use App\Domain\Customers\CustomerDirectory;
 use App\Domain\Customers\Models\Customer;
+use App\Domain\Customers\Models\CustomerGroup;
 use App\Domain\Support\Phone;
 use App\Support\Export\CsvDownload;
 use Illuminate\Contracts\View\View;
@@ -31,6 +32,10 @@ class Index extends Component
     #[Url(except: '')]
     public string $sort = '';
 
+    /** Owner-defined group filter (Phase B1) — combines with the fixed filters. */
+    #[Url(except: '')]
+    public string $group = '';
+
     /** @var list<int|string> ticked rows (for "Export selected") */
     public array $selected = [];
 
@@ -41,7 +46,7 @@ class Index extends Component
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['search', 'filter', 'sort'], true)) {
+        if (in_array($property, ['search', 'filter', 'sort', 'group'], true)) {
             $this->resetPage();
         }
     }
@@ -55,7 +60,7 @@ class Index extends Component
         $filter = array_key_exists($this->filter, CustomerDirectory::FILTERS) ? $this->filter : '';
         $sort = array_key_exists($this->sort, CustomerDirectory::SORTS) ? $this->sort : '';
         $ids = array_values(array_unique(array_map('intval', $this->selected)));
-        $query = $directory->query($this->search, $filter, $sort)->when($ids !== [], fn ($q) => $q->whereKey($ids));
+        $query = $directory->query($this->search, $filter, $sort, $this->groupId())->when($ids !== [], fn ($q) => $q->whereKey($ids));
         $fullPhone = auth()->user()->can(P::ViewCustomerPhone->value);
 
         $audit->log('customers.exported', null, [], [
@@ -94,10 +99,16 @@ class Index extends Component
         $sort = array_key_exists($this->sort, CustomerDirectory::SORTS) ? $this->sort : '';
 
         return view('livewire.admin.customers.index', [
-            'customers' => $directory->query($this->search, $filter, $sort)->paginate(10),
+            'customers' => $directory->query($this->search, $filter, $sort, $this->groupId())->with('groups')->paginate(10),
             'stats' => $directory->stats(),
+            'groups' => CustomerGroup::query()->where('is_active', true)->orderBy('name')->get(),
             'canSeePhone' => auth()->user()->can(P::ViewCustomerPhone->value),
             'canExport' => auth()->user()->can(P::ExportCustomers->value),
         ]);
+    }
+
+    private function groupId(): ?int
+    {
+        return $this->group !== '' && ctype_digit($this->group) ? (int) $this->group : null;
     }
 }

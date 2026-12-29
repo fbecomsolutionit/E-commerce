@@ -26,6 +26,8 @@ $task('hellosquare:prune')->hourly()->withoutOverlapping();
 $task('hellosquare:sync-shipments')->everyThirtyMinutes()->withoutOverlapping();
 $task('hellosquare:reconcile-payments')->everyTenMinutes()->withoutOverlapping();
 $task('hellosquare:due-follow-ups')->everyFiveMinutes()->withoutOverlapping();
+// Promo SMS campaigns (Phase B1): send scheduled campaigns whose time has come.
+$task('sms:send-due-campaigns')->everyFiveMinutes()->withoutOverlapping();
 // EcomDrive (if connected): pick up any order status change the webhook missed.
 $task('hellosquare:order-sync-catch-up')->hourly()->withoutOverlapping();
 

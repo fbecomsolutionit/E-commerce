@@ -11,6 +11,7 @@ use App\Domain\Orders\Models\OrderItem;
 use App\Domain\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -51,7 +52,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $weight_grams
  * @property string $delivery_charge_mode default | free | fixed
  * @property int|null $delivery_charge fixed charge in poisha (mode "fixed")
- * @property string|null $brand
+ * @property string|null $brand legacy free-text brand (kept; prefer brand_id)
+ * @property int|null $brand_id
  * @property string|null $unit_label
  * @property string|null $video_url
  * @property string|null $seo_title
@@ -90,7 +92,7 @@ class Product extends Model
     public const DELIVERY_MODES = [self::DELIVERY_DEFAULT, self::DELIVERY_FREE, self::DELIVERY_FIXED];
 
     protected $fillable = [
-        'type', 'name', 'brand', 'slug', 'sku', 'short_description', 'description',
+        'type', 'name', 'brand', 'brand_id', 'slug', 'sku', 'short_description', 'description',
         'price', 'compare_at_price', 'cost_price', 'track_stock', 'low_stock_threshold',
         'allow_backorder', 'preorder_mode', 'preorder_advance_percent', 'preorder_note', 'bundle_stock_mode', 'status', 'is_featured', 'weight_grams',
         'delivery_charge_mode', 'delivery_charge',
@@ -192,6 +194,23 @@ class Product extends Model
     public function inventoryMovements(): HasMany
     {
         return $this->hasMany(InventoryMovement::class)->latest('id');
+    }
+
+    /**
+     * Managed brand (B2b). Named brandRecord because `brand` is already the
+     * legacy free-text column on this model.
+     *
+     * @return BelongsTo<Brand, $this>
+     */
+    public function brandRecord(): BelongsTo
+    {
+        return $this->belongsTo(Brand::class, 'brand_id');
+    }
+
+    /** Brand to show to shoppers: the managed brand, else the legacy free text. */
+    public function brandDisplayName(): ?string
+    {
+        return $this->brandRecord?->name ?: ($this->brand ?: null);
     }
 
     // ---- Scopes ----------------------------------------------------------

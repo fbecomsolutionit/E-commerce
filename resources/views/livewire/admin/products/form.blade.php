@@ -75,7 +75,15 @@
                 <section id="info" class="card" style="scroll-margin-top:calc(var(--hs-topbar-h, 0px) + var(--hs-head-h, 0px) + 16px)"><div class="card-h">Product information</div>
                     <div style="padding:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px">
                         <label class="field"><span>Product title</span><input id="name" class="input" type="text" wire:model="name" placeholder="e.g. Cotton panjabi, Navy" @error('name') aria-invalid="true" @enderror>@error('name')<span class="err">{{ $message }}</span>@enderror</label>
-                        <label class="field"><span>Brand</span><input id="brand" class="input" type="text" wire:model="brand" placeholder="Optional" maxlength="80" @error('brand') aria-invalid="true" @enderror>@error('brand')<span class="err">{{ $message }}</span>@enderror</label>
+                        <label class="field"><span>Brand</span>
+                            <select id="brandId" class="input" wire:model="brandId" @error('brandId') aria-invalid="true" @enderror>
+                                <option value="">No brand</option>
+                                @foreach ($brands as $b)<option value="{{ $b->id }}">{{ $b->name }}</option>@endforeach
+                            </select>
+                            @if ($brands->isEmpty())<span class="help">No brands yet. <a href="{{ route('admin.brands.index') }}" class="link">Create one</a>.</span>@endif
+                            @error('brandId')<span class="err">{{ $message }}</span>@enderror
+                        </label>
+                        <label class="field"><span>Brand (old text)</span><input id="brand" class="input" type="text" wire:model="brand" placeholder="Optional — used only when no brand is picked above" maxlength="80" @error('brand') aria-invalid="true" @enderror>@error('brand')<span class="err">{{ $message }}</span>@enderror</label>
                         <label class="field"><span>Category</span>
                             <select class="input" wire:change="pickCategory($event.target.value)" @error('categoryIds') aria-invalid="true" @enderror>
                                 <option value="">Choose a category</option>
@@ -260,7 +268,7 @@
                                     <p class="help">{{ count($variants) }} {{ count($variants) === 1 ? 'combination' : 'combinations' }}. Set the price and stock for each one.</p>
                                     <div class="scroll-x" style="border:1px solid var(--line);border-radius:8px">
                                         <table class="tbl">
-                                            <thead><tr><th>Variation</th><th>Price (৳)</th><th>Compare-at (৳)</th><th>Cost (৳)</th><th>Stock</th><th>SKU</th><th>On</th><th><span style="{{ $sr }}">Remove</span></th></tr></thead>
+                                            <thead><tr><th>Variation</th><th>Price (৳)</th><th>Compare-at (৳)</th><th>Cost (৳)</th><th>Stock</th><th>SKU</th><th>Photo</th><th>On</th><th><span style="{{ $sr }}">Remove</span></th></tr></thead>
                                             <tbody>
                                                 @foreach ($variants as $i => $variant)
                                                     <tr wire:key="var-{{ $i }}-{{ $variant['title'] }}">
@@ -270,11 +278,17 @@
                                                         <td><input type="text" inputmode="decimal" wire:model="variants.{{ $i }}.costPrice" class="input input-sm" style="width:96px" aria-label="Cost of one {{ $variant['title'] }}" title="What you pay for one. Only you see this."></td>
                                                         <td><input type="number" min="0" wire:model="variants.{{ $i }}.stock" class="input input-sm" style="width:80px" aria-label="Stock for {{ $variant['title'] }}" @disabled(! $canAdjustStock)></td>
                                                         <td><input type="text" wire:model="variants.{{ $i }}.sku" class="input input-sm" style="width:128px" aria-label="SKU for {{ $variant['title'] }}"></td>
+                                                        <td>
+                                                            <select wire:model="variants.{{ $i }}.imageId" class="input input-sm" style="width:120px" aria-label="Photo for {{ $variant['title'] }}" @disabled(empty($images))>
+                                                                <option value="">{{ empty($images) ? 'Add photos first' : 'No photo' }}</option>
+                                                                @foreach ($images as $img)<option value="{{ $img['id'] }}">{{ $img['alt'] ?: 'Photo '.($loop->index + 1) }}</option>@endforeach
+                                                            </select>
+                                                        </td>
                                                         <td><input type="checkbox" wire:model="variants.{{ $i }}.isActive" class="cb" aria-label="{{ $variant['title'] }} available"></td>
                                                         <td><button type="button" wire:click="removeVariant({{ $i }})" class="icon-btn icon-btn-sm" aria-label="Remove {{ $variant['title'] }}">{!! $xIcon !!}</button></td>
                                                     </tr>
-                                                    @foreach (['price', 'costPrice', 'stock', 'sku', 'title'] as $f)
-                                                        @error('variants.'.$i.'.'.$f)<tr><td colspan="8" class="err">{{ $variant['title'] }}: {{ $message }}</td></tr>@enderror
+                                                    @foreach (['price', 'costPrice', 'stock', 'sku', 'title', 'imageId'] as $f)
+                                                        @error('variants.'.$i.'.'.$f)<tr><td colspan="9" class="err">{{ $variant['title'] }}: {{ $message }}</td></tr>@enderror
                                                     @endforeach
                                                 @endforeach
                                             </tbody>

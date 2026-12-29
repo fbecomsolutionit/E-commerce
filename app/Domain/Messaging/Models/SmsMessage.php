@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property array<string, mixed>|null $provider_response
  * @property string|null $error
  * @property int|null $order_id
+ * @property int|null $sms_campaign_id campaign this SMS belongs to (promo SMS only)
  */
 class SmsMessage extends Model
 {

@@ -8,6 +8,7 @@ use App\Domain\Cart\Models\Cart;
 use App\Domain\Customers\CustomerActivity;
 use App\Domain\Customers\CustomerSecurity;
 use App\Domain\Customers\Models\Customer;
+use App\Domain\Customers\Models\CustomerGroup;
 use App\Domain\Support\Phone;
 use App\Livewire\Admin\Customers\Concerns\SendsCustomerSms;
 use Illuminate\Contracts\View\View;
@@ -38,11 +39,27 @@ class Show extends Component
 
     public string $numberReason = '';
 
+    /** @var list<int> ticked group ids (Phase B1 — manual assignment) */
+    public array $groupIds = [];
+
     public function mount(Customer $customer): void
     {
         $this->authorize(P::ManageCustomers->value);
         $this->customerId = $customer->id;
         $this->notes = (string) $customer->notes;
+        $this->groupIds = $customer->groups()->pluck('customer_groups.id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /** Save the ticked groups (manual assignment — an auto-rule may add them back later). */
+    public function saveGroups(AuditLogger $audit): void
+    {
+        $this->authorize(P::ManageCustomers->value);
+        $customer = Customer::query()->findOrFail($this->customerId);
+        $ids = CustomerGroup::query()->where('is_active', true)->whereKey(array_map('intval', $this->groupIds))->pluck('id')->all();
+        $old = $customer->groups()->pluck('customer_groups.id')->all();
+        $customer->groups()->syncWithPivotValues($ids, ['added_by' => 'manual']);
+        $audit->log('customer.groups_updated', $customer, ['groups' => $old], ['groups' => $ids]);
+        $this->dispatch('hs-toast', message: 'Groups saved.');
     }
 
     public function saveNotes(AuditLogger $audit): void
@@ -136,6 +153,7 @@ class Show extends Component
             'address' => $customer->addresses()->orderByDesc('is_default')->latest('id')->value('address')
                 ?? $customer->orders()->value('shipping_address'),
             'activity' => $activity->for($customer),
+            'allGroups' => CustomerGroup::query()->where('is_active', true)->orderBy('name')->get(),
             'cart' => Cart::query()->where('customer_id', $customer->id)->whereHas('items')
                 ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
                 ->with(['items.product:id,name,slug,price,deleted_at', 'items.variant:id,title,price'])->latest('updated_at')->first(),

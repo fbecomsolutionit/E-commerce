@@ -36,7 +36,7 @@ class CustomerDirectory
     private const RETURN_RATE_SQL = 'returned_count / NULLIF(delivered_count + returned_count, 0)';
 
     /** @return Builder<Customer> */
-    public function query(string $search = '', string $filter = '', string $sort = ''): Builder
+    public function query(string $search = '', string $filter = '', string $sort = '', ?int $groupId = null): Builder
     {
         $term = trim($search);
         $phone = Phone::normalize($term);
@@ -52,7 +52,9 @@ class CustomerDirectory
             ->when($filter === 'high_returns', fn ($q) => $q->where('returned_count', '>', 0)
                 ->whereRaw(self::RETURN_RATE_SQL.' >= 0.3'))
             ->when($filter === 'never', fn ($q) => $q->where('orders_count', 0))
-            ->when($filter === 'blocked', fn ($q) => $q->where('is_blocked', true));
+            ->when($filter === 'blocked', fn ($q) => $q->where('is_blocked', true))
+            // Owner-defined group (Phase B1) — combines with the fixed filters above.
+            ->when($groupId, fn ($q) => $q->whereHas('groups', fn ($q) => $q->whereKey($groupId)));
 
         match ($sort) {
             'newest' => $query->latest('created_at'),

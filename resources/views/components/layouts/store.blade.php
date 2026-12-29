@@ -179,6 +179,21 @@
                     @endforeach
                 </div>
             </div>
+            {{-- Visitor language switcher (B4): BN/EN, kept in the session + a one-year cookie. --}}
+            <div class="relative hidden lg:block" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape="open = false">
+                <button type="button" class="flex flex-col items-center gap-1 text-[14px] text-[#232930] hover:text-accent" x-on:click="open = !open" :aria-expanded="open" aria-label="{{ __('Language') }}">
+                    <x-icon name="globe" class="size-6" />{{ app()->getLocale() === 'bn' ? 'বাংলা' : 'EN' }}
+                </button>
+                <div x-cloak x-show="open" x-transition.origin.top.right class="absolute top-full right-0 z-50 mt-3 w-44 rounded-2xl glass py-2 text-sm">
+                    @foreach (\App\Domain\Settings\SiteSettings::LOCALES as $code => $label)
+                        <form method="POST" action="{{ route('locale.switch') }}">
+                            @csrf
+                            <input type="hidden" name="locale" value="{{ $code }}">
+                            <button type="submit" class="flex w-full items-center justify-between px-4 py-2 text-[#232930] hover:bg-stone-50 hover:text-accent @if (app()->getLocale() === $code) font-semibold text-accent @endif">{{ $label }}@if (app()->getLocale() === $code)<span aria-hidden="true">✓</span>@endif</button>
+                        </form>
+                    @endforeach
+                </div>
+            </div>
         </nav>
     </div>
 
@@ -293,6 +308,18 @@
                     <li class="mb-3 last:mb-0"><a href="{{ $link['href'] }}" class="flex items-center gap-2 text-[14px] leading-[17px] text-[#232930] hover:text-accent"><x-icon :name="$link['icon']" class="size-6" />{{ $link['label'] }}</a></li>
                 @endforeach
             </ul>
+
+            {{-- Visitor language switcher (B4), same as the desktop header. --}}
+            <p class="relative mt-5 mb-3 pb-2 text-[15px] leading-7 font-semibold text-[#646464] before:absolute before:bottom-0 before:left-0 before:h-[2px] before:w-8 before:bg-accent">{{ __('Language') }}</p>
+            <div class="flex gap-2">
+                @foreach (\App\Domain\Settings\SiteSettings::LOCALES as $code => $label)
+                    <form method="POST" action="{{ route('locale.switch') }}" class="flex-1">
+                        @csrf
+                        <input type="hidden" name="locale" value="{{ $code }}">
+                        <button type="submit" class="w-full rounded-lg px-3 py-2 text-[14px] font-medium {{ app()->getLocale() === $code ? 'bg-accent text-white' : 'bg-[#f4f4f4] text-[#232930]' }}">{{ $label }}</button>
+                    </form>
+                @endforeach
+            </div>
         </div>
     </div>
 </header>

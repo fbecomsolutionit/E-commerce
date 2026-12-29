@@ -19,6 +19,8 @@
         <span style="margin-left:auto;display:flex;gap:12px;flex-wrap:wrap">
             <x-admin.select-menu label="Sort by:" model="sort" :value="$sort" :options="CustomerDirectory::SORTS" />
             <x-admin.select-menu label="" model="filter" :value="$filter" :options="CustomerDirectory::FILTERS" placeholder="Filter" icon="filter" />
+            <x-admin.select-menu label="Group:" model="group" :value="$group" :options="['' => 'All groups'] + $groups->pluck('name', 'id')->all()" />
+            <a href="{{ route('admin.customers.groups') }}" wire:navigate class="btn btn-ghost btn-sm">Manage groups</a>
         </span>
     </div>
 
@@ -57,7 +59,9 @@
                             <td>
                                 <a href="{{ route('admin.customers.show', $c) }}" wire:navigate style="display:flex;gap:12px;align-items:center">
                                     <span class="ava">@if ($c->avatarUrl())<img src="{{ $c->avatarUrl() }}" alt="">@else{{ $c->initials() }}@endif</span>
-                                    <div style="min-width:0"><div class="v">{{ $c->name ?: 'Unnamed customer' }}</div><div class="k">{{ $c->phone === null ? ($c->email ?: '—') : ($canSeePhone ? $c->phone : Phone::mask($c->phone)) }}</div></div>
+                                    <div style="min-width:0"><div class="v">{{ $c->name ?: 'Unnamed customer' }}</div><div class="k">{{ $c->phone === null ? ($c->email ?: '—') : ($canSeePhone ? $c->phone : Phone::mask($c->phone)) }}</div>
+                                        @if ($c->groups->isNotEmpty())<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">@foreach ($c->groups as $g)<span class="chip" style="border-color:{{ $g->color }};color:{{ $g->color }}">{{ $g->name }}</span>@endforeach</div>@endif
+                                    </div>
                                 </a>
                             </td>
                             <td style="white-space:nowrap">{{ $c->created_at->format('d M Y') }}</td>

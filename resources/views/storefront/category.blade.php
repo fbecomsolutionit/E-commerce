@@ -21,7 +21,7 @@
         $cardTitle = 'relative mb-4 flex items-center justify-between border-b border-stone-200 pb-3 text-[13px] font-bold tracking-[0.08em] text-[#232930] uppercase';
         $underline = 'absolute -bottom-px left-0 h-[2px] w-[148px] bg-accent';
         $box = 'size-4 rounded-[3px] border-stone-300 accent-[var(--accent)]';
-        $active = count($filters['sub']) + count($filters['flag']) + ($filters['min'] !== null || $filters['max'] !== null ? 1 : 0);
+        $active = count($filters['sub']) + count($filters['flag']) + count($filters['brand'] ?? []) + ($filters['min'] !== null || $filters['max'] !== null ? 1 : 0);
     @endphp
     <div class="bg-[#f4f4f4] pb-14">
     <div class="mx-auto max-w-[1512px] px-4">
@@ -84,6 +84,19 @@
                         @endforeach
                     </div>
                 </section>
+
+                @if (($brands ?? collect())->isNotEmpty())
+                    <section x-data="{ open: true }" class="rounded-md bg-white px-3.5 py-4 shadow-[0_1px_4px_rgba(0,0,0,.05)]">
+                        <button type="button" x-on:click="open = !open" class="{{ $cardTitle }} w-full">{{ __('Filter by brand') }}<span class="{{ $underline }} !w-[106px]"></span><span class="text-[18px] leading-none text-[#646464]" x-text="open ? '−' : '+'"></span></button>
+                        <div x-show="open" class="space-y-2.5">
+                            @foreach ($brands as $brand)
+                                <label class="flex cursor-pointer items-center gap-2.5 text-[14px] text-[#444] hover:text-accent">
+                                    <input type="checkbox" name="brand[]" value="{{ $brand->slug }}" @checked(in_array($brand->slug, $filters['brand'] ?? [], true)) x-on:change="$refs.f.submit()" class="{{ $box }}"> {{ $brand->name }}
+                                </label>
+                            @endforeach
+                        </div>
+                    </section>
+                @endif
                 @if ($active > 0)
                     <a href="{{ url()->current() }}{{ ! empty($offers) ? '?offers=1' : '' }}" class="glass-card block px-3.5 py-3 text-center text-[13px] font-semibold text-accent">{{ __('Clear filters') }} ({{ $active }})</a>
                 @endif

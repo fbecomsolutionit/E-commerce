@@ -2,7 +2,9 @@
 
 namespace App\Domain\Customers\Models;
 
+use App\Domain\Customers\Models\CustomerGroup;
 use App\Domain\Orders\Models\Order;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Carbon;
@@ -69,6 +71,13 @@ class Customer extends Authenticatable
     public function addresses(): HasMany
     {
         return $this->hasMany(CustomerAddress::class);
+    }
+
+    /** @return BelongsToMany<CustomerGroup, $this> owner-defined groups (Phase B1) */
+    public function groups(): BelongsToMany
+    {
+        return $this->belongsToMany(CustomerGroup::class, 'customer_group_members')
+            ->withPivot('added_by')->withTimestamps();
     }
 
     /** Share of finished orders that were delivered (null if none finished yet). */

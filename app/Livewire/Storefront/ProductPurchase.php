@@ -65,6 +65,7 @@ class ProductPurchase extends Component
                 }
             }
         }
+        $this->dispatchVariantImage();
     }
 
     private function product(): Product
@@ -99,6 +100,17 @@ class ProductPurchase extends Component
         $this->selected[$optionId] = $value;
         $this->message = null;
         $this->added = false;
+        $this->dispatchVariantImage();
+    }
+
+    /**
+     * Tell the gallery (product.blade.php) to show the chosen variation's
+     * photo (B2a). No photo on the variation: the gallery keeps showing
+     * whatever it shows now.
+     */
+    private function dispatchVariantImage(): void
+    {
+        $this->dispatch('variant-image', imageId: $this->variant()?->image_id);
     }
 
     public function increment(): void
@@ -252,6 +264,7 @@ class ProductPurchase extends Component
         return view('livewire.storefront.product-purchase', [
             'product' => $product,
             'variant' => $variant,
+            'variantImageId' => $variant?->image_id,
             'price' => $price,
             'compareAt' => $compareAt,
             'available' => $this->available(),
