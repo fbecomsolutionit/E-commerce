@@ -46,6 +46,7 @@ class Profit extends Component
     public function export(AuditLogger $audit): StreamedResponse
     {
         $this->authorize(P::ViewProfit->value);
+        $this->authorize(P::ExportProfit->value);
         $period = Period::of($this->period, $this->from, $this->to);
         $audit->log('profit.exported', null, [], ['period' => $period->label()]);
 

@@ -274,10 +274,12 @@ class MediaLibrary
         }
         $tmp = (string) tempnam(sys_get_temp_dir(), 'hs-media');
         try {
-            file_put_contents($tmp, (string) Storage::disk($media->disk)->get($media->path));
+            // L-27: read the file once, not twice.
+            $contents = (string) Storage::disk($media->disk)->get($media->path);
+            file_put_contents($tmp, $contents);
             $file = new UploadedFile($tmp, Str::slug($media->name).'.'.pathinfo($media->path, PATHINFO_EXTENSION), null, null, true);
             $name = TemporaryUploadedFile::generateHashNameWithOriginalNameEmbedded($file);
-            FileUploadConfiguration::storage()->put(FileUploadConfiguration::path($name), (string) file_get_contents($tmp));
+            FileUploadConfiguration::storage()->put(FileUploadConfiguration::path($name), $contents);
         } finally {
             @unlink($tmp);
         }

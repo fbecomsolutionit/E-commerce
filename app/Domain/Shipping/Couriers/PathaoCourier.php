@@ -296,7 +296,7 @@ class PathaoCourier implements CourierProvider
         $secret = (string) ($this->config['webhook_secret'] ?? '');
         $header = (string) $request->header('X-PATHAO-Signature', '');
 
-        return $secret === '' || $header === '' || hash_equals($secret, $header);
+        return $secret === '' || ($header !== '' && hash_equals($secret, $header));
     }
 
     public function parseWebhook(Request $request): array

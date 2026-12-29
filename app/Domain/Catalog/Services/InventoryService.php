@@ -28,6 +28,10 @@ class InventoryService
     public const RESTOCK_REASONS = ['manual', 'restock', 'correction'];
 
     /**
+     * @param  int|null  $setTo  when given, set the stock to this absolute level instead of applying $change
+     *                          (the difference is computed from the locked row, so two concurrent
+     *                          stock-takes cannot silently drop one count — L-20)
+     *
      * @throws InsufficientStock
      */
     public function adjust(
@@ -38,12 +42,13 @@ class InventoryService
         ?Model $reference = null,
         ?string $note = null,
         bool $allowBelowZero = false,
+        ?int $setTo = null,
     ): InventoryMovement {
         if (! in_array($reason, self::REASONS, true)) {
             throw new \InvalidArgumentException("Unknown stock change reason [{$reason}].");
         }
 
-        return DB::transaction(function () use ($product, $variant, $change, $reason, $reference, $note, $allowBelowZero) {
+        return DB::transaction(function () use ($product, $variant, $change, $reason, $reference, $note, $allowBelowZero, $setTo) {
             /** @var Product $lockedProduct */
             $lockedProduct = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
 
@@ -53,6 +58,12 @@ class InventoryService
                     ->where('product_id', $lockedProduct->id)->lockForUpdate()->firstOrFail();
             } else {
                 $target = $lockedProduct;
+            }
+
+            // Absolute set: the difference comes from the locked row, never
+            // from a stale read taken before the lock.
+            if ($setTo !== null) {
+                $change = $setTo - $target->stock;
             }
 
             $newStock = $target->stock + $change;
@@ -101,9 +112,14 @@ class InventoryService
     /** Set an absolute stock level (records the difference in the ledger). */
     public function set(Product $product, ?ProductVariant $variant, int $newStock, string $reason = 'manual', ?string $note = null): ?InventoryMovement
     {
+        // The difference is computed from the locked row inside adjust()
+        // (setTo), so a concurrent stock-take cannot base its difference
+        // on a stale read. A zero difference still returns null.
         $current = $variant ? ($variant->fresh()->stock ?? 0) : ($product->fresh()->stock ?? 0);
-        $difference = $newStock - $current;
+        if ($newStock === $current) {
+            return null;
+        }
 
-        return $difference === 0 ? null : $this->adjust($product, $variant, $difference, $reason, null, $note);
+        return $this->adjust($product, $variant, 0, $reason, null, $note, setTo: $newStock);
     }
 }

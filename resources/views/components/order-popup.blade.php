@@ -12,7 +12,7 @@
     $mxOrders = [];
     if ($mxPopupOn && ! config('fbecomsolutionit.setup')) {
         try {
-            $mxOrders = cache()->remember('masteryx.order_popup.v2', 300, function () {
+            $mxOrders = cache()->remember('fbecomsolutionit.order_popup.v2', 300, function () {
                 return \App\Domain\Orders\Models\Order::query()
                     ->whereNotIn('status', ['cancelled', 'duplicate', 'fraud', 'returned'])
                     ->where('placed_at', '>=', now()->subDays(30))

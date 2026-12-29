@@ -18,6 +18,7 @@ use App\Domain\Orders\Models\Order;
 use App\Domain\Payments\PaymentManager;
 use App\Domain\Promotions\PricingEngine;
 use App\Domain\Promotions\Quote;
+use App\Domain\Tracking\Tracking;
 use App\Domain\Shipping\DeliveryCalculator;
 use App\Domain\Shipping\Models\District;
 use App\Domain\Shipping\Models\Thana;
@@ -280,7 +281,9 @@ class AgentShop
                 paymentMethod: 'cod',
                 source: $source,
                 // No browser behind this order: only who placed it is kept (shown in Admin → Orders).
-                trackingContext: ['agent' => $agent],
+                // H-6: record this visitor's tracking consent the way web checkout does, so the
+                // server tracker does not treat the order as consented by default.
+                trackingContext: ['agent' => $agent, 'consent' => Tracking::consentGranted()],
                 riskScore: $risk->score,
                 riskDecision: $risk->decision->value,
                 riskAssessmentId: $risk->assessmentId,
@@ -303,13 +306,16 @@ class AgentShop
      */
     public function verify(array $in, Request $request): array
     {
-        $key = 'agent-verify:'.$request->ip();
+        // M-11: rate-limit OTP attempts per phone number, not per IP — the social path calls
+        // this with a fabricated 127.0.0.1 request, so a per-IP bucket was shared by every
+        // Messenger/WhatsApp customer at once. An unparseable phone falls back to the IP.
+        $phone = Phone::normalize((string) ($in['phone'] ?? ''));
+        $key = $phone ? 'agent-verify:'.$phone : 'agent-verify:ip:'.$request->ip();
         if (RateLimiter::tooManyAttempts($key, 10)) {
             return [429, ['error' => 'too_many_attempts', 'message' => 'Too many attempts. Wait a few minutes.']];
         }
         RateLimiter::hit($key, 600);
 
-        $phone = Phone::normalize((string) ($in['phone'] ?? ''));
         $code = (string) ($in['code'] ?? '');
         if (! $phone || ! preg_match('/^\d{6}$/', $code)) {
             return [422, ['error' => 'invalid_code', 'message' => 'Send the phone number and the 6-digit code.']];

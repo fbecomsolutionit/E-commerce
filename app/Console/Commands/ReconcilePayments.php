@@ -43,7 +43,11 @@ class ReconcilePayments extends Command
 
         $hours = max(1, (int) settings('payments.unpaid_cancel_hours', 24));
         $cancelled = 0;
-        Order::query()->whereIn('status', [OrderStatus::PaymentPending->value, OrderStatus::OnHold->value])->where('paid_amount', 0)
+        // PaymentPending only (M-4): an order staff deliberately moved to
+        // On Hold — customer asked to wait, fraud manual review — must never
+        // be auto-cancelled by this job. A held order returns to
+        // PaymentPending (or is cancelled by staff) if it is to be cancelled.
+        Order::query()->where('status', OrderStatus::PaymentPending->value)->where('paid_amount', 0)
             ->where('placed_at', '<', now()->subHours($hours))
             // Orders that wait for an online payment, and pre-orders whose advance was never paid
             // (a pre-order's history note is worded differently, so it is matched by its own flag).

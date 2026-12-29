@@ -202,20 +202,40 @@ class Wizard extends Component
     private static function claimOwner(): void
     {
         $file = storage_path('app/setup-owner.json');
-        $owner = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
         $mine = (string) request()->cookie(self::OWNER_COOKIE, '');
-        $live = is_array($owner) && ($owner['until'] ?? 0) > time();
 
-        if ($live && $mine !== '' && hash_equals((string) $owner['token'], hash('sha256', $mine))) {
-            return; // already the owner
+        // Claim atomically: hold an exclusive lock across the read and the write,
+        // so two first-visitors at the same instant cannot both believe no owner
+        // exists and both write (last write wins, the other browser's cookie dies).
+        $handle = fopen($file, 'c+');
+        if ($handle === false) {
+            return;
         }
-        if ($live) {
-            return; // someone else owns it: they need the key
+        try {
+            if (! flock($handle, LOCK_EX)) {
+                return;
+            }
+            $raw = stream_get_contents($handle);
+            $owner = $raw !== '' && $raw !== false ? json_decode($raw, true) : null;
+            $live = is_array($owner) && ($owner['until'] ?? 0) > time();
+
+            if ($live && $mine !== '' && hash_equals((string) $owner['token'], hash('sha256', $mine))) {
+                return; // already the owner
+            }
+            if ($live) {
+                return; // someone else owns it: they need the key
+            }
+            $token = Str::random(40);
+            ftruncate($handle, 0);
+            rewind($handle);
+            fwrite($handle, (string) json_encode(['token' => hash('sha256', $token), 'until' => time() + self::OWNER_MINUTES * 60]));
+            fflush($handle);
+            Cookie::queue(Cookie::make(self::OWNER_COOKIE, $token, self::OWNER_MINUTES, '/', null, null, true, false, 'lax'));
+            request()->cookies->set(self::OWNER_COOKIE, $token);
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
         }
-        $token = Str::random(40);
-        @file_put_contents($file, json_encode(['token' => hash('sha256', $token), 'until' => time() + self::OWNER_MINUTES * 60]), LOCK_EX);
-        Cookie::queue(Cookie::make(self::OWNER_COOKIE, $token, self::OWNER_MINUTES, '/', null, null, true, false, 'lax'));
-        request()->cookies->set(self::OWNER_COOKIE, $token);
     }
 
     private static function isOwner(): bool

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Domain\Access\Role;
 use App\Domain\Settings\AppMode;
+use App\Domain\Settings\PublicDemo;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Console\Attributes\Description;
@@ -76,8 +77,14 @@ class Doctor extends Command
             $this->check((bool) config('session.secure'), 'warning', 'Secure session cookies',
                 'Set SESSION_SECURE_COOKIE=true in .env (your site uses HTTPS).');
             if ($dbOk && Schema::hasTable('users')) {
-                $this->check(! User::query()->where('email', 'like', '%@'.DemoSeeder::DEMO_EMAIL_DOMAIN)->exists(),
-                    'warning', 'No demo staff accounts', 'Delete the demo staff accounts in Admin → Employees (they cannot sign in in production).');
+                // M-17: a production shop must not keep demo staff accounts — refuse
+                // (error, not warning) while any exist, including the public-demo login.
+                $demoExists = User::query()
+                    ->where('email', 'like', '%@'.DemoSeeder::DEMO_EMAIL_DOMAIN)
+                    ->orWhere('email', PublicDemo::LOGIN)
+                    ->exists();
+                $this->check(! $demoExists, 'error', 'No demo staff accounts',
+                    'Delete the demo staff accounts in Admin → Employees. They cannot sign in on a live shop, but a well-known demo password must not stay on a production database.');
             }
         } else {
             $this->line('  <fg=gray>ℹ Demo mode: payments, couriers and SMS are simulated. Set APP_MODE=production when you go live.</>');

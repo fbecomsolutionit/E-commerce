@@ -15,6 +15,7 @@ use App\Domain\Catalog\Services\InventoryService;
 use App\Support\Export\CsvDownload;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -96,6 +97,7 @@ class Index extends Component
 
     public function setTab(string $tab): void
     {
+        $this->authorize(P::ManageProducts->value);
         $this->tab = $tab;
         $this->updated('tab');
     }
@@ -225,6 +227,7 @@ class Index extends Component
 
     public function closeStock(): void
     {
+        $this->authorize(P::ManageInventory->value);
         $this->stockProductId = null;
         $this->resetValidation();
     }
@@ -236,19 +239,29 @@ class Index extends Component
         $this->authorize(P::EditProducts->value);
         $target = ProductStatus::tryFrom($status) ?? abort(422);
         $ids = array_map('intval', $this->selected);
+        $capped = count($ids) > 200;
+        $ids = array_slice($ids, 0, 200);
 
-        Product::query()->whereIn('id', $ids)->get()->each(function (Product $p) use ($target, $audit) {
-            $old = $p->status->value;
-            $p->status = $target;
-            if ($target === ProductStatus::Active && ! $p->published_at) {
-                $p->published_at = now();
-            }
-            $p->save();
-            $audit->log('product.status_changed', $p, ['status' => $old], ['status' => $target->value]);
+        // One transaction: a failure halfway leaves no half-updated list behind,
+        // and the toast reports how many actually changed.
+        $updated = DB::transaction(function () use ($ids, $target, $audit) {
+            $count = 0;
+            Product::query()->whereIn('id', $ids)->get()->each(function (Product $p) use ($target, $audit, &$count) {
+                $old = $p->status->value;
+                $p->status = $target;
+                if ($target === ProductStatus::Active && ! $p->published_at) {
+                    $p->published_at = now();
+                }
+                $p->save();
+                $audit->log('product.status_changed', $p, ['status' => $old], ['status' => $target->value]);
+                $count++;
+            });
+
+            return $count;
         });
 
         $this->selected = [];
-        $this->dispatch('hs-toast', message: count($ids).' product(s) updated.');
+        $this->dispatch('hs-toast', message: $updated.' product(s) updated.'.($capped ? ' Only the first 200 selected products were updated.' : ''));
     }
 
     public function delete(int $id, AuditLogger $audit): void
@@ -319,13 +332,22 @@ class Index extends Component
     /** @return array<string, int> */
     private function tabCounts(): array
     {
+        // One count per tab, once per request: render() can run several times
+        // for one Livewire request (action + re-render), and the counts do not
+        // change in between.
+        if ($this->tabCountsCache !== null) {
+            return $this->tabCountsCache;
+        }
         $counts = [];
         foreach (self::TABS as $tab) {
             $counts[$tab] = $this->filtered($tab, false)->count();
         }
 
-        return $counts;
+        return $this->tabCountsCache = $counts;
     }
+
+    /** @var array<string, int>|null tab counts computed for this request */
+    private ?array $tabCountsCache = null;
 
     public function render(): View
     {

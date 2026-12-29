@@ -126,7 +126,8 @@ class Show extends Component
 
             return;
         }
-        $audit->log('customer.number_changed', $customer, ['phone' => $old], ['phone' => $phone, 'reason' => trim($this->numberReason)]);
+        // Masked: the audit log is readable by staff without the view-phone permission.
+        $audit->log('customer.number_changed', $customer, ['phone' => Phone::mask($old)], ['phone' => Phone::mask($phone), 'reason' => trim($this->numberReason)]);
         $this->reset('newPhone', 'numberReason', 'numberOpen');
         $this->dispatch('hs-toast', message: 'Number changed. The customer was signed out everywhere.');
     }

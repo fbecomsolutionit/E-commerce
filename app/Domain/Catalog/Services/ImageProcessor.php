@@ -9,6 +9,7 @@ use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\Encoders\PngEncoder;
 use Intervention\Image\Encoders\WebpEncoder;
 use Intervention\Image\ImageManager;
+use RuntimeException;
 
 /**
  * Converts an uploaded image into WebP files in several widths.
@@ -31,6 +32,15 @@ class ImageProcessor
     {
         $manager = ImageManager::usingDriver(Driver::class);
         $path = $source instanceof UploadedFile ? $source->getRealPath() : $source;
+        // L-26: defence in depth — every caller validates first, but this is the last
+        // place an unbounded image can reach GD (a 4000×4000px decode is already ~64 MB).
+        $info = @getimagesize($path);
+        if ($info === false) {
+            throw new RuntimeException('Could not read the image.');
+        }
+        if ($info[0] > self::MAX_DIMENSION || $info[1] > self::MAX_DIMENSION) {
+            throw new RuntimeException('Image is larger than '.self::MAX_DIMENSION.'×'.self::MAX_DIMENSION.' px.');
+        }
         $image = $manager->decodePath($path)->orient();
 
         $disk = Storage::disk($disk ?? config('fbecomsolutionit.media_disk'));

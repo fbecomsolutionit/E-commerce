@@ -156,6 +156,7 @@
             <div style="padding:20px;display:flex;flex-direction:column;gap:16px">
                 <p style="margin:0">{{ $payOrder->supplier->name }} · total {{ Money::format($payOrder->subtotal) }}, paid {{ Money::format($payOrder->total_paid) }}, <b>still due {{ Money::format($payOrder->balance_due) }}</b>.</p>
                 <label class="field"><span>Amount paid now (৳)</span><input class="input" type="text" inputmode="decimal" wire:model="payAmount" placeholder="0" autofocus>@error('payAmount')<span class="err">{{ $message }}</span>@enderror</label>
+                <label class="field"><span>Cash account <span class="help">(optional — records the cash movement)</span></span><select class="input" wire:model="payAccountId"><option value="">No account (just the ledger)</option>@foreach ($cashAccounts as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select>@error('payAccountId')<span class="err">{{ $message }}</span>@enderror</label>
             </div>
             <div style="padding:16px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:12px"><button type="button" wire:click="cancelForm" class="btn btn-ghost">Cancel</button><button type="submit" class="btn btn-primary">Record payment</button></div></form>
         </div>

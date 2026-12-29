@@ -107,7 +107,7 @@ class SignedInDevices
             // Same value and lifetime (400 days) Laravel itself uses for the remember-me cookie.
             Cookie::queue(Cookie::make(
                 $guard->getRecallerName(),
-                $user->getAuthIdentifier().'|'.$user->getRememberToken().'|'.$user->getAuthPassword(),
+                $user->getAuthIdentifier().'|'.$user->getRememberToken().'|'.$guard->hashPasswordForCookie($user->getAuthPassword()),
                 576000,
             ));
         }

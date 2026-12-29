@@ -4,6 +4,7 @@ namespace App\Domain\Orders;
 
 use App\Domain\Access\AuditLogger;
 use App\Domain\Access\Permission;
+use App\Domain\Accounts\Models\DueEntry;
 use App\Domain\Cart\CartService;
 use App\Domain\Catalog\Exceptions\InsufficientStock;
 use App\Domain\Catalog\Models\Product;
@@ -136,8 +137,22 @@ class OrderEditor
                 },
             ])->save();
 
+            // The edit shrank the order below what the customer already paid:
+            // do not silently keep the excess. Record it as a credit the shop
+            // owes the customer (a payable in the due ledger) and surface it
+            // in the edit history, so staff refund it or use it (L-21).
+            $overpaid = max(0, $locked->paid_amount - $total);
+            $overpayNote = null;
+            if ($overpaid > 0) {
+                $overpayNote = 'Customer overpaid by '.Money::format($overpaid).' — recorded as a credit in the due ledger (refund it or apply it to a later order).';
+                $this->recordOverpayCredit($locked, $overpaid);
+            }
+
             $after = $this->snapshot($locked->load('items'));
             $changes = $this->describe($before, $after);
+            if ($overpayNote !== null) {
+                $changes[] = $overpayNote;
+            }
             if ($changes !== []) {
                 $locked->forceFill(['edited_by' => $by->id, 'edited_at' => now()])->save();
                 (new OrderStatusHistory)->forceFill([
@@ -214,6 +229,37 @@ class OrderEditor
         }
 
         $order->items()->whereNotIn('id', $keep)->delete();
+    }
+
+    /**
+     * Record (or update) the customer credit for an overpaid order: a
+     * payable due entry the shop owes this customer, keyed by the order
+     * number so repeated edits update the same entry instead of stacking
+     * new ones. Runs inside the edit transaction.
+     */
+    private function recordOverpayCredit(Order $order, int $overpaid): void
+    {
+        $reference = 'OVERPAY:'.$order->order_number;
+        /** @var DueEntry|null $entry */
+        $entry = DueEntry::query()->where('reference', $reference)->where('kind', 'payable')->first();
+        if ($entry) {
+            $entry->forceFill(['amount' => $overpaid])->save();
+            $entry->forceFill(['status' => $entry->remaining() <= 0 ? 'paid' : 'partial'])->save();
+
+            return;
+        }
+        (new DueEntry)->forceFill([
+            'party_type' => 'customer',
+            'party_id' => $order->customer_id,
+            'party_name' => $order->shipping_name,
+            'party_phone' => $order->shipping_phone,
+            'kind' => 'payable',
+            'amount' => $overpaid,
+            'reference' => $reference,
+            'note' => 'Overpayment on order '.$order->order_number.' after an edit shrank the total below the amount already paid.',
+            'status' => 'open',
+            'user_id' => null,
+        ])->save();
     }
 
     private function moveToCustomer(Order $order, string $phone): void

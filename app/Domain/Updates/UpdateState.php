@@ -20,7 +20,7 @@ class UpdateState
     {
         $data = is_file($this->file) ? json_decode((string) file_get_contents($this->file), true) : null;
 
-        return (is_array($data) ? $data : []) + ['status' => 'idle', 'log' => [], 'auto' => true];
+        return (is_array($data) ? $data : []) + ['status' => 'idle', 'log' => [], 'auto' => false];
     }
 
     /** @param array<string, mixed> $changes */

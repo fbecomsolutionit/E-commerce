@@ -3,7 +3,7 @@
 #  FB Ecom Solution IT server installer — Debian 12 / 13, 1 GB RAM or more.
 #
 #  Easiest (one command, downloads the latest release and runs this file):
-#    curl -fsSL https://raw.githubusercontent.com/Jahid15/hellosquare/main/scripts/get.sh | sudo bash
+#    curl -fsSL https://raw.githubusercontent.com/fbecomsolutionit/E-commerce/main/scripts/get.sh | sudo bash
 #
 #  Or from a copy you already have:  cd /var/www/hellosquare && sudo bash scripts/install.sh
 #
@@ -47,16 +47,23 @@ ask() { # ask VAR "Question" "default"
 }
 
 set_env() { # set_env KEY VALUE  (adds or replaces a line in .env)
-  local key="$1" value="$2" file="$APP_DIR/.env" escaped
-  escaped=$(printf '%s' "$value" | sed -e 's/[\/&|]/\\&/g')
-  if grep -qE "^${key}=" "$file"; then
-    sed -i "s|^${key}=.*|${key}=${escaped}|" "$file"
-  else
-    printf '%s=%s\n' "$key" "$value" >> "$file"
-  fi
+  # L-40: the value is passed through the environment to awk, never interpolated
+  # into a sed pattern or a shell string, so quotes, slashes, backslashes and
+  # & in a value cannot break the replacement. The file is rewritten in place
+  # (cat >) so its permissions and owner survive.
+  local key="$1" value="$2" file="$APP_DIR/.env"
+  KEY="$key" VALUE="$value" awk '
+    BEGIN { k = ENVIRON["KEY"]; v = ENVIRON["VALUE"]; replaced = 0 }
+    index($0, k "=") == 1 { print k "=" v; replaced = 1; next }
+    { print }
+    END { if (!replaced) print k "=" v }
+  ' "$file" > "$file.tmp" && cat "$file.tmp" > "$file" && rm -f "$file.tmp"
 }
 get_env() { { grep -E "^$1=" "$APP_DIR/.env" 2>/dev/null || true; } | tail -n1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
-as_app() { sudo -u "$APP_USER" -H bash -c "cd '$APP_DIR' && $*"; }
+# L-40: the app folder is passed with printf %q, so a quote in the path cannot
+# break out of the command string. The command itself is a literal written in
+# this script (operator-controlled), not a path built from input.
+as_app() { local dir_q; dir_q=$(printf '%q' "$APP_DIR"); sudo -u "$APP_USER" -H bash -c "cd $dir_q && $*"; }
 
 # ---- 0. checks ----------------------------------------------------------------
 [[ $EUID -eq 0 ]] || fail "Please run with sudo:  sudo bash scripts/install.sh"
@@ -109,8 +116,17 @@ install -d -m 0755 /etc/apt/keyrings
 
 if [[ "$VERSION_ID" == "12" && ! -f /etc/apt/sources.list.d/php.list ]]; then
   # Debian 12 ships PHP 8.2; FB Ecom Solution IT needs 8.3+. Packages from packages.sury.org (Debian PHP maintainer).
+  # M-21: the keyring .deb vouches for every PHP package installed after it, so its
+  # SHA-256 is pinned and verified before install (same as the Composer installer
+  # below). If Sury publishes a new keyring, update SURY_KEYRING_SHA256 after
+  # checking the download's key fingerprint is 1505 8500 A023 5D97 F5D1 0063 B188 E2B6 95BD 4743
+  # (gpg --show-keys /usr/share/keyrings/debsuryorg-archive-keyring.gpg).
+  SURY_KEYRING_SHA256="7511384559c9ddf1d5ce5f60be429ae9d4e7d01d9480d6f1b7a30c0810cf8b60"
   curl -fsSL -o /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
+  ACTUAL_KEYRING_SHA256="$(sha256sum /tmp/debsuryorg-archive-keyring.deb | awk '{print $1}')"
+  [[ "$SURY_KEYRING_SHA256" == "$ACTUAL_KEYRING_SHA256" ]] || fail "Sury keyring checksum did not match; not installing it."
   dpkg -i /tmp/debsuryorg-archive-keyring.deb >/dev/null
+  rm -f /tmp/debsuryorg-archive-keyring.deb
   echo "deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ ${VERSION_CODENAME} main" > /etc/apt/sources.list.d/php.list
   apt-get update -qq
 fi
@@ -192,6 +208,13 @@ if [[ -z "$DB_PASS" || "$DB_USER" == "root" ]]; then
   # openssl, not `tr </dev/urandom | head`: that pipe ends with SIGPIPE, which pipefail treats as a failure.
   DB_PASS="$(openssl rand -hex 24)"
 fi
+# M-15: the credentials are interpolated into SQL below, so reject anything that
+# could break out of the quoting. A reused .env can carry such a value — fail
+# loudly here instead of running broken (or hostile) SQL as the database root user.
+[[ "$DB_NAME" =~ ^[A-Za-z0-9_]+$ ]] || fail "DB_DATABASE '$DB_NAME' is not a plain database name (letters, numbers and _ only)."
+[[ "$DB_USER" =~ ^[A-Za-z0-9_]+$ ]] || fail "DB_USERNAME '$DB_USER' is not a plain user name (letters, numbers and _ only)."
+[[ "$DB_PASS" != *"'"* && "$DB_PASS" != *'\'* && "$DB_PASS" != *'`'* && "$DB_PASS" != *$'\n'* ]] \
+  || fail "DB_PASSWORD contains a quote, backslash or backtick, which cannot be used safely here. Set a new password without those characters and run the installer again."
 mariadb <<SQL
 CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER IF NOT EXISTS '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS}';
@@ -397,9 +420,15 @@ printf '\n%s✓ FB Ecom Solution IT is installed.%s\n\n' "$c_green$c_bold" "$c_o
 printf '  Shop:         %s://%s\n' "$SCHEME" "$DOMAIN"
 printf '  Admin panel:  %s://%s/%s\n' "$SCHEME" "$DOMAIN" "$ADMIN_PATH"
 if [[ -n "$GENERATED_PASSWORD" ]]; then
-  printf '  Sign in as:   %s\n  Password:     %s   (shown once; also saved in /root/hellosquare-admin.txt)\n' "$ADMIN_EMAIL" "$GENERATED_PASSWORD"
-  printf 'Admin: %s://%s/%s\nEmail: %s\nPassword: %s\n' "$SCHEME" "$DOMAIN" "$ADMIN_PATH" "$ADMIN_EMAIL" "$GENERATED_PASSWORD" > /root/hellosquare-admin.txt
-  chmod 600 /root/hellosquare-admin.txt
+  # M-16: the password is shown once, on the real terminal only (fd 3). Stdout is
+  # tee'd to the install log, so printing it there would keep the password on disk
+  # indefinitely. The copy in /root is root-only (600) and must be deleted after
+  # the first sign-in — the message says so, and automatic deletion on first
+  # login still needs a small app-side change (see the fix report).
+  printf '  Sign in as:   %s\n  Password:     %s   (shown once — not saved in the install log)\n' "$ADMIN_EMAIL" "$GENERATED_PASSWORD" >&3
+  printf 'Admin: %s://%s/%s\nEmail: %s\nPassword: %s\n' "$SCHEME" "$DOMAIN" "$ADMIN_PATH" "$ADMIN_EMAIL" "$GENERATED_PASSWORD" > /root/fbecomsolutionit-admin.txt
+  chmod 600 /root/fbecomsolutionit-admin.txt
+  printf '  The password is also in /root/fbecomsolutionit-admin.txt (root only).\n  Delete that file after your first sign-in: rm /root/fbecomsolutionit-admin.txt\n' >&3
 fi
 printf '\n'
 [[ "$DOMAIN" == *.sslip.io ]] && printf '  Your own domain: point it to this server, then Admin → Settings → Website & domain → Connect.\n'

@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin\Purchasing;
 
 use App\Domain\Access\Permission as P;
+use App\Domain\Accounts\Models\CashAccount;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Purchasing\Models\PurchaseOrder;
@@ -73,6 +74,9 @@ class Purchases extends Component
     public ?int $paying = null;
 
     public string $payAmount = '';
+
+    /** Cash account the supplier is paid from (M-9). Set by the pay form; null = no cash movement recorded. */
+    public ?int $payAccountId = null;
 
     public ?string $error = null;
 
@@ -240,6 +244,7 @@ class Purchases extends Component
         $this->authorize(P::ManageInventory->value);
         $this->paying = $id;
         $this->payAmount = '';
+        $this->payAccountId = null;
     }
 
     /** Pay the supplier part of what this purchase still owes. */
@@ -247,9 +252,12 @@ class Purchases extends Component
     {
         $this->authorize(P::ManageInventory->value);
         $order = PurchaseOrder::query()->findOrFail($this->paying);
-        $this->validate(['payAmount' => ['required', 'regex:/^\d{1,7}(\.\d{1,2})?$/']]);
+        $this->validate([
+            'payAmount' => ['required', 'regex:/^\d{1,7}(\.\d{1,2})?$/'],
+            'payAccountId' => ['nullable', 'integer', 'exists:cash_accounts,id'],
+        ]);
         try {
-            $service->recordPayment($order, Money::toPoisha($this->payAmount));
+            $service->recordPayment($order, Money::toPoisha($this->payAmount), $this->payAccountId, auth()->id());
         } catch (InvalidArgumentException $e) {
             $this->error = $e->getMessage();
             $this->paying = null;
@@ -257,6 +265,7 @@ class Purchases extends Component
             return;
         }
         $this->paying = null;
+        $this->payAccountId = null;
         session()->flash('status', 'Payment recorded on '.$order->po_number.'.');
     }
 
@@ -334,6 +343,7 @@ class Purchases extends Component
             'orders' => $orders,
             'suppliers' => Supplier::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'allSuppliers' => Supplier::query()->orderBy('name')->get(['id', 'name']),
+            'cashAccounts' => CashAccount::query()->orderBy('name')->get(['id', 'name']),
             'formTotal' => $formTotal,
             'productResults' => $productResults,
             'rowProducts' => $rowProducts,

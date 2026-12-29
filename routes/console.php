@@ -25,6 +25,7 @@ $task('fbecomsolutionit:chatbot-sync')->hourly()->withoutOverlapping();
 $task('fbecomsolutionit:prune')->hourly()->withoutOverlapping();
 $task('fbecomsolutionit:sync-shipments')->everyThirtyMinutes()->withoutOverlapping();
 $task('fbecomsolutionit:reconcile-payments')->everyTenMinutes()->withoutOverlapping();
+$task('fbecomsolutionit:reconcile-refunds')->everyThirtyMinutes()->withoutOverlapping();
 $task('fbecomsolutionit:due-follow-ups')->everyFiveMinutes()->withoutOverlapping();
 // Promo SMS campaigns (Phase B1): send scheduled campaigns whose time has come.
 $task('sms:send-due-campaigns')->everyFiveMinutes()->withoutOverlapping();
@@ -36,7 +37,7 @@ $task('fbecomsolutionit:order-sync-catch-up')->hourly()->withoutOverlapping();
 // Also in maintenance mode: the update switches that on itself, and its last step switches it off.
 $task('fbecomsolutionit:update --work')->everyMinute()->withoutOverlapping(60)->evenInMaintenanceMode();
 $task('fbecomsolutionit:update --check --auto')
-    ->dailyAt(sprintf('03:%02d', crc32((string) config('app.key')) % 60))->withoutOverlapping();
+    ->dailyAt(sprintf('03:%02d', abs(crc32((string) config('app.key'))) % 60))->withoutOverlapping();
 
 // Shared hosting (no always-running worker): send queued SMS, emails and tracking events from cron.
 // Last on purpose: it may use most of the minute.

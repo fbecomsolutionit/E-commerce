@@ -76,6 +76,7 @@ class Show extends Component
     #[On('order-edit-closed')]
     public function stopEdit(?string $message = null): void
     {
+        $this->authorize(P::ManageOrders->value);
         $this->editing = false;
         $this->notice = $message;
     }
@@ -149,6 +150,7 @@ class Show extends Component
 
     public function cancelAsk(): void
     {
+        $this->authorize(P::ManageOrders->value);
         $this->reset('askStatus', 'askCorrection');
     }
 
@@ -288,7 +290,7 @@ class Show extends Component
 
     public function refundPayment(int $paymentId, PaymentService $payments): void
     {
-        $this->authorize(P::ManagePaymentGateways->value);
+        $this->authorize(P::RefundPayments->value);
         $this->validate([
             'refundAmount' => ['required', 'regex:/^\d{1,9}(\.\d{1,2})?$/'],
             'refundReason' => ['required', 'string', 'max:255'],

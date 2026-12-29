@@ -93,6 +93,9 @@
                         <p class="text-sm text-stone-500">{{ __('No messages in this chat.') }}</p>
                     @endforelse
                 </div>
+                @if ($messageTotal > $selected->messages->count())
+                    <button type="button" wire:click="loadMoreMessages" class="btn btn-ghost mt-3">{{ __('Load older messages') }} ({{ $selected->messages->count() }} / {{ $messageTotal }})</button>
+                @endif
                 @if (in_array($selected->channel, ['facebook', 'messenger', 'whatsapp'], true))
                     <form wire:submit="reply" class="mt-4 flex flex-col gap-2">
                         <textarea wire:model="replyText" rows="2" class="hs-input" placeholder="কাস্টমারকে নিজে উত্তর লিখুন… (পাঠালে এই চ্যাটে AI বন্ধ হয়ে যাবে)"></textarea>

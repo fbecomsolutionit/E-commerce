@@ -38,6 +38,9 @@ class Conversations extends Component
 
     public ?int $selectedId = null;
 
+    /** How many of the selected thread's messages are shown (newest first). */
+    public int $messageLimit = 50;
+
     public bool $canSeePhone = false;
 
     public string $replyText = '';
@@ -67,7 +70,15 @@ class Conversations extends Component
         // do not run the page route's can: middleware, so authorize here too.
         $this->authorize(P::ManageCustomers->value);
         $this->selectedId = $id;
+        $this->messageLimit = 50;
         $this->replyText = '';
+    }
+
+    /** Show 50 more messages of the selected thread (oldest of the newly shown first). */
+    public function loadMoreMessages(): void
+    {
+        $this->authorize(P::ManageCustomers->value);
+        $this->messageLimit += 50;
     }
 
     public function updatedChannel(): void
@@ -162,12 +173,19 @@ class Conversations extends Component
             ->paginate(20);
 
         $selected = $this->selectedId
-            ? ChatbotConversation::query()->with('messages', 'order')->find($this->selectedId)
+            ? ChatbotConversation::query()->with('order')->find($this->selectedId)
             : null;
+        if ($selected) {
+            // Only the newest messages load: a long-running thread's whole
+            // history never lands in memory. Newest first, then back to
+            // reading order, so the view is unchanged.
+            $selected->setRelation('messages', $selected->messages()->latest('id')->limit($this->messageLimit)->get()->reverse()->values());
+        }
 
         return view('livewire.admin.chatbot.conversations', [
             'conversations' => $conversations,
             'selected' => $selected,
+            'messageTotal' => $selected ? $selected->messages()->count() : 0,
             'channels' => self::CHANNELS,
         ]);
     }

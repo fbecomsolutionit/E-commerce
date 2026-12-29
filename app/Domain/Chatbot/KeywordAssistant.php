@@ -370,7 +370,7 @@ class KeywordAssistant
     private function stepConfirm(ChatbotConversation $conversation, string $message, Request $request, array $data, string $channel): array
     {
         $lower = mb_strtolower($message);
-        if ($this->containsAny($lower, ['হ্যাঁ', 'হ্যা', 'yes', 'ঠিক', 'কনফার্ম', 'confirm', 'ok', 'ওকে', 'জি'])) {
+        if ($this->isAffirmation($message)) {
             return $this->placeOrder($conversation, $request, $data, $channel);
         }
         if ($this->containsAny($lower, ['নাম', 'ফোন', 'ঠিকানা', 'জেলা', 'পণ্য', 'পরিমাণ', 'কয়টা'])) {
@@ -572,6 +572,7 @@ class KeywordAssistant
         }
         $best = null;
         $bestScore = 0.0;
+        $bestShared = 0;
         foreach ((array) ($snapshot['knowledge'] ?? []) as $qa) {
             $qWords = $this->words((string) $qa['question']);
             if ($qWords === []) {
@@ -581,11 +582,14 @@ class KeywordAssistant
             $score = $shared / count($qWords);
             if ($score > $bestScore) {
                 $bestScore = $score;
+                $bestShared = $shared;
                 $best = $qa;
             }
         }
 
-        return $bestScore >= 0.5 && $best ? (string) $best['answer'] : null;
+        // L-25: a single shared word (e.g. "দাম") must not answer as if it matched — at
+        // least 2 shared words, or the answer is not given as the definitive one.
+        return $bestScore >= 0.5 && $bestShared >= 2 && $best ? (string) $best['answer'] : null;
     }
 
     /** @return list<string> */
@@ -601,6 +605,31 @@ class KeywordAssistant
     {
         foreach ($needles as $n) {
             if (str_contains($haystack, mb_strtolower($n))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whole-word affirmation, same words as ChatbotService::isAffirmation() (M-10):
+     * "book" / "look" must not confirm an order, and "ঠিকানা" / "ঠিক করতে"
+     * (address / fix) must not count as the bare "ঠিক" yes — so "ঠিকানা বদলাতে
+     * চাই" reaches the change-step branch below instead of placing the order.
+     */
+    private function isAffirmation(string $message): bool
+    {
+        $lower = mb_strtolower(trim($message));
+        $addressWord = str_contains($lower, 'ঠিকানা') || str_contains($lower, 'ঠিক করতে');
+        // Raw split, not words(): that drops words under 3 letters, which would lose "ok" / "জি".
+        $words = array_values(array_filter(preg_split('/[^\p{L}\p{N}]+/u', $lower) ?: []));
+        $affirm = ['হ্যাঁ', 'হ্যা', 'yes', 'ঠিক', 'কনফার্ম', 'confirm', 'ok', 'ওকে', 'জি'];
+        foreach ($words as $word) {
+            if ($word === 'ঠিক' && $addressWord) {
+                continue;
+            }
+            if (in_array($word, $affirm, true)) {
                 return true;
             }
         }

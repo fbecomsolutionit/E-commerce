@@ -95,6 +95,11 @@ class Terminal extends Component
 
     public int $completedChange = 0;
 
+    /** Memoized cart-line resolution for this request (L-8). */
+    private ?\Illuminate\Support\Collection $resolvedLinesCache = null;
+
+    private string $resolvedLinesKey = '';
+
     public function mount(): void
     {
         $this->authorize(P::CreateOrders->value);
@@ -152,6 +157,7 @@ class Terminal extends Component
 
     public function setQuantity(int $index, int $quantity): void
     {
+        $this->authorize(P::CreateOrders->value);
         if (! isset($this->items[$index])) {
             return;
         }
@@ -161,12 +167,14 @@ class Terminal extends Component
 
     public function removeItem(int $index): void
     {
+        $this->authorize(P::CreateOrders->value);
         unset($this->items[$index]);
         $this->items = array_values($this->items);
     }
 
     public function clearSale(): void
     {
+        $this->authorize(P::CreateOrders->value);
         $this->items = [];
         $this->query = '';
         $this->scan = '';
@@ -218,6 +226,7 @@ class Terminal extends Component
 
     public function deleteHold(string $id): void
     {
+        $this->authorize(P::CreateOrders->value);
         $holds = collect(session('pos.holds', []))->reject(fn ($h) => $h['id'] === $id)->values()->all();
         session(['pos.holds' => $holds]);
     }
@@ -261,7 +270,6 @@ class Terminal extends Component
 
             return;
         }
-        $change = $this->payMethod === 'cash' ? $tendered - $total : 0;
 
         try {
             $order = $placeOrder->handle(new OrderRequest(
@@ -285,12 +293,25 @@ class Terminal extends Component
             return;
         }
 
+        // The payment is recorded against the order's ACTUAL total, not the
+        // display-time total (M-6): PlaceOrder re-prices server-side and can
+        // differ (price edited, flash-sale units exhausted, discount clamp).
+        $actualTotal = (int) $order->refresh()->total;
+        if ($this->payMethod === 'cash' && $tendered < $actualTotal) {
+            $this->error = 'Order '.$order->order_number.' was created, but the cash received ('.Money::format($tendered)
+                .') is less than its actual total ('.Money::format($actualTotal).'). Take the remaining '
+                .Money::format($actualTotal - $tendered).' before handing the goods over — the order is still unpaid.';
+
+            return;
+        }
+        $change = $this->payMethod === 'cash' ? $tendered - $actualTotal : 0;
+
         // The money and the handover, in one transaction: if any step fails the
         // order stays as PlaceOrder left it (Pending, unpaid) and staff see the
         // message instead of a half-finished sale.
         try {
-            DB::transaction(function () use ($order, $statuses, $total, $tendered, $change) {
-                $order->forceFill(['paid_amount' => $total, 'payment_status' => 'paid'])->save();
+            DB::transaction(function () use ($order, $statuses, $actualTotal, $tendered, $change) {
+                $order->forceFill(['paid_amount' => $actualTotal, 'payment_status' => 'paid'])->save();
 
                 if ($this->payMethod === 'bkash') {
                     // The TrxID is the record: unique per gateway, so the same
@@ -300,14 +321,14 @@ class Terminal extends Component
                         'gateway' => 'manual',
                         'purpose' => 'full',
                         'attempt_id' => 'POS'.$order->id.'T'.strtoupper(Str::random(10)),
-                        'amount' => $total,
+                        'amount' => $actualTotal,
                         'currency' => 'BDT',
                         'status' => 'paid',
                         'gateway_trx_id' => trim($this->trxId),
                         'payer_account' => ($sender = Phone::normalize($this->senderNumber)) ? $sender : null,
                         'verified_at' => now(),
                     ])->save();
-                    $note = 'POS: bKash received at the counter '.Money::format($total).' (TrxID '.trim($this->trxId).').';
+                    $note = 'POS: bKash received at the counter '.Money::format($actualTotal).' (TrxID '.trim($this->trxId).').';
                 } else {
                     $note = 'POS: cash received at the counter '.Money::format($tendered).', change '.Money::format($change).'.';
                 }
@@ -364,6 +385,31 @@ class Terminal extends Component
     }
 
     /**
+     * The cart's priced lines, resolved ONCE per request and shared between
+     * totals() and render() (L-8). Keyed by the cart contents, so any change
+     * to the cart re-resolves on the next call.
+     *
+     * @return \Illuminate\Support\Collection<int, array{index: int, line: mixed}>
+     */
+    private function resolvedLines(): \Illuminate\Support\Collection
+    {
+        $key = md5(json_encode($this->items));
+        if ($this->resolvedLinesCache !== null && $this->resolvedLinesKey === $key) {
+            return $this->resolvedLinesCache;
+        }
+        $lines = collect($this->items)->map(function ($item, $index) {
+            $product = Product::query()->with(['bundleItems.component', 'bundleItems.componentVariant'])->find($item['product_id']);
+            $variant = $item['variant_id'] ? ProductVariant::query()->find($item['variant_id']) : null;
+
+            return $product ? ['index' => $index, 'line' => CartService::price($product, $variant, max(1, (int) $item['quantity']))] : null;
+        })->filter()->values();
+        $this->resolvedLinesCache = $lines;
+        $this->resolvedLinesKey = $key;
+
+        return $lines;
+    }
+
+    /**
      * Display totals. Priced the same way the admin order form prices: catalog
      * prices via CartService, offers via PricingEngine. PlaceOrder re-runs the
      * same pricing when the sale is saved; delivery is always ৳0 at the counter.
@@ -372,12 +418,7 @@ class Terminal extends Component
      */
     private function totals(): array
     {
-        $lines = collect($this->items)->map(function ($item) {
-            $product = Product::query()->with(['bundleItems.component', 'bundleItems.componentVariant'])->find($item['product_id']);
-            $variant = $item['variant_id'] ? ProductVariant::query()->find($item['variant_id']) : null;
-
-            return $product ? CartService::price($product, $variant, max(1, (int) $item['quantity'])) : null;
-        })->filter();
+        $lines = $this->resolvedLines()->map(fn (array $r) => $r['line']);
         $subtotal = (int) $lines->sum(fn ($l) => $l->total());
         $quote = $lines->isNotEmpty()
             ? app(PricingEngine::class)->quote($lines->values(), null, Phone::normalize($this->phone))
@@ -392,12 +433,9 @@ class Terminal extends Component
 
     public function render(): View
     {
-        $lines = collect($this->items)->map(function ($item, $index) {
-            $product = Product::query()->with(['bundleItems.component', 'bundleItems.componentVariant'])->find($item['product_id']);
-            $variant = $item['variant_id'] ? ProductVariant::query()->find($item['variant_id']) : null;
-
-            return $product ? ['index' => $index, 'line' => CartService::price($product, $variant, max(1, (int) $item['quantity']))] : null;
-        })->filter();
+        // Cart lines come from the same once-per-request resolution as
+        // totals() (L-8) — no second round of per-item queries.
+        $lines = $this->resolvedLines();
 
         // Product search: name or SKU. A variable product shows one row per
         // active variant, so the right size/colour lands in the cart directly.

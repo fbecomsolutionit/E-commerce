@@ -164,7 +164,10 @@ class CashAccounts extends Component
         ], ['txAmount.regex' => 'Enter the amount in taka, e.g. 1500.', 'txAmount.not_regex' => 'Enter an amount above zero.'], ['txDirection' => 'direction', 'txCategory' => 'type', 'txAmount' => 'amount', 'txDate' => 'date', 'txNote' => 'note']);
 
         $account = CashAccount::query()->findOrFail($this->accountId);
-        $tx = CashTransaction::query()->create([
+        // forceFill, not ::create(): CashTransaction is totally guarded
+        // ($guarded = ['*']), so ::create() always throws a
+        // MassAssignmentException — forceFill is the codebase pattern.
+        $tx = (new CashTransaction)->forceFill([
             'cash_account_id' => $account->id,
             'direction' => $this->txDirection,
             'amount' => Money::toPoisha($this->txAmount),
@@ -173,6 +176,7 @@ class CashAccounts extends Component
             'transacted_on' => $this->txDate,
             'user_id' => auth()->id(),
         ]);
+        $tx->save();
         $audit->log('cash_transaction.created', $tx, [], ['account' => $account->name, 'direction' => $tx->direction, 'amount' => $tx->amount]);
         $this->cancel();
         $this->dispatch('hs-toast', message: 'Transaction recorded. Balance updated.');

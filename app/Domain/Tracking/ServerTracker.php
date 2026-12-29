@@ -24,6 +24,8 @@ class ServerTracker
     {
         $order->loadMissing('items', 'customer');
         $eventId = Tracking::purchaseEventId($order);
+        // H-6: an order with no recorded consent is treated as NOT consented.
+        $consented = (bool) ($order->tracking_context['consent'] ?? false);
 
         foreach (['meta', 'ga4', 'tiktok'] as $platform) {
             if (! Tracking::serverEnabled($platform)) {
@@ -31,7 +33,7 @@ class ServerTracker
             }
             $payload = match ($platform) {
                 'meta' => $this->metaPurchase($order, $eventId),
-                'ga4' => $this->ga4Event($order, 'purchase'),
+                'ga4' => $this->ga4Event($order, 'purchase', null, $consented),
                 'tiktok' => $this->tiktokPurchase($order, $eventId),
             };
             $this->queue($platform, 'Purchase', $eventId, $order, $payload);
@@ -42,8 +44,9 @@ class ServerTracker
     {
         // GA4 has a standard refund event. Meta has none: a custom "Refund" event lets the owner
         // see refunds in Events Manager and build reports/audiences (it never changes Purchase).
+        $consented = (bool) ($order->tracking_context['consent'] ?? false);
         if (Tracking::serverEnabled('ga4')) {
-            $this->queue('ga4', 'Refund', 'refund.'.$refundRef, $order, $this->ga4Event($order, 'refund', $amount));
+            $this->queue('ga4', 'Refund', 'refund.'.$refundRef, $order, $this->ga4Event($order, 'refund', $amount, $consented));
         }
         if (Tracking::serverEnabled('meta')) {
             $order->loadMissing('items', 'customer');
@@ -137,7 +140,8 @@ class ServerTracker
 
     private function queue(string $platform, string $name, string $eventId, Order $order, array $payload): void
     {
-        $consented = (bool) ($order->tracking_context['consent'] ?? true);
+        // H-6: no recorded consent means no consent — never assume the visitor agreed.
+        $consented = (bool) ($order->tracking_context['consent'] ?? false);
         $status = ! Tracking::live() ? 'skipped' : (! $consented ? 'skipped' : 'pending');
 
         try {
@@ -206,7 +210,7 @@ class ServerTracker
 
     // ---- GA4 Measurement Protocol --------------------------------------------
 
-    private function ga4Event(Order $order, string $name, ?int $refundAmount = null): array
+    private function ga4Event(Order $order, string $name, ?int $refundAmount = null, bool $consented = false): array
     {
         $ctx = (array) $order->tracking_context;
         // _ga cookie "GA1.1.123456.1700000000" → client id "123456.1700000000"
@@ -225,7 +229,8 @@ class ServerTracker
             'ip_override' => $isPurchase ? ($ctx['ip'] ?? null) : null,
             'user_agent' => $isPurchase ? ($ctx['user_agent'] ?? null) : null,
         ], fn ($v) => $v !== null) + [
-            'consent' => ['ad_user_data' => 'GRANTED', 'ad_personalization' => 'GRANTED'],
+            // H-6: the consent block states the order's actual consent — never a hardcoded GRANTED.
+            'consent' => ['ad_user_data' => $consented ? 'GRANTED' : 'DENIED', 'ad_personalization' => $consented ? 'GRANTED' : 'DENIED'],
             'events' => [[
                 'name' => $name,
                 'params' => array_filter([

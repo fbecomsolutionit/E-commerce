@@ -79,7 +79,7 @@ class Updater
         $current = Version::current($this->root);
         $state = $this->state->put(['checked_at' => now()->toIso8601String(), 'check_error' => null, 'latest' => $release?->toArray()]);
 
-        if ($autoInstall && $release && ($state['auto'] ?? true)
+        if ($autoInstall && $release && ($state['auto'] ?? false)
             && Version::isPatch($release->version, $current)
             && ($state['failed_version'] ?? null) !== $release->version
             && ! $this->state->busy() && $this->blockers() === [] && Manifest::modified($this->root) === []) {
@@ -141,6 +141,19 @@ class Updater
                 throw new RuntimeException('The downloaded file is damaged (checksum does not match). Nothing was changed.');
             }
             $this->state->log('Checksum OK');
+
+            // H-10: a checksum only proves the file matches the release page — the signature
+            // proves the release was built by the key holder. A signed release is installed
+            // only when its signature verifies; an unsigned release still installs (checksum
+            // only) with a warning, until signing is set up — see verifySignature().
+            if ($release->signatureUrl) {
+                $sig = $dir.'/'.Release::zipName($version).'.sig';
+                $this->source->download($release->signatureUrl, $sig);
+                $this->verifySignature($zip, $sig);
+                $this->state->log('Signature OK');
+            } else {
+                $this->state->log('Release is not signed (checksum only). Ask the owner to set up release signing.');
+            }
 
             $new = $this->extract($zip, $dir.'/new');
             $manifest = Manifest::load($new);
@@ -387,6 +400,37 @@ class Updater
         }
 
         return $to;
+    }
+
+    /**
+     * H-10: verify a detached OpenSSL signature (openssl dgst -sha256 -sign) over the ZIP.
+     * The public key comes from config fbecomsolutionit.updates.public_key (PEM string — add
+     * the key to config/fbecomsolutionit.php) or from the file
+     * storage/app/updates/release-public-key.pem on the shop. A signed release with no
+     * public key configured refuses to install: installing it on checksum alone would
+     * silently drop the one check the signature exists for. Nothing here needs a private
+     * key — that stays on the build machine only (scripts/build-release.sh).
+     */
+    private function verifySignature(string $zip, string $sigFile): void
+    {
+        $pem = (string) (config('fbecomsolutionit.updates.public_key') ?? '');
+        if ($pem === '') {
+            $keyFile = $this->root.'/storage/app/updates/release-public-key.pem';
+            $pem = is_file($keyFile) ? (string) file_get_contents($keyFile) : '';
+        }
+        if ($pem === '') {
+            throw new RuntimeException('This release is signed, but no release public key is configured on this shop. Put the release-public.pem file in storage/app/updates/ (or set config fbecomsolutionit.updates.public_key) and try again. Nothing was changed.');
+        }
+        $key = openssl_pkey_get_public($pem);
+        $signature = file_get_contents($sigFile);
+        $data = file_get_contents($zip);
+        if ($key === false || $signature === false || $data === false) {
+            throw new RuntimeException('Could not read the release signature or public key. Nothing was changed.');
+        }
+        $ok = openssl_verify($data, $signature, $key, OPENSSL_ALGO_SHA256);
+        if ($ok !== 1) {
+            throw new RuntimeException('The release signature does not match the public key. The download may have been tampered with — nothing was changed.');
+        }
     }
 
     private function copy(string $from, string $to): void

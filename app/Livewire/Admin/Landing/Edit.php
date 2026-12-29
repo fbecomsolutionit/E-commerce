@@ -143,12 +143,14 @@ class Edit extends Component
 
     public function addSection(string $type): void
     {
+        $this->authorize(P::ManageLandingPages->value);
         $this->insertSection($type, count($this->sections));
     }
 
     /** Put a new block at a place in the page (dragged from the palette, or tapped: after the chosen block). */
     public function insertSection(string $type, ?int $at = null): void
     {
+        $this->authorize(P::ManageLandingPages->value);
         if (! SectionTypes::exists($type) || count($this->sections) >= 30) {
             return;
         }
@@ -162,12 +164,14 @@ class Edit extends Component
     /** Up / down buttons (also used by keyboard users). */
     public function moveSection(int $index, int $direction): void
     {
+        $this->authorize(P::ManageLandingPages->value);
         $this->sortSection($index, $index + ($direction < 0 ? -1 : 1));
     }
 
     /** Drag to reorder: take the block at $from and put it at $to. */
     public function sortSection(int $from, int $to): void
     {
+        $this->authorize(P::ManageLandingPages->value);
         if (! isset($this->sections[$from]) || $to < 0 || $to >= count($this->sections) || $from === $to) {
             return;
         }
@@ -178,6 +182,7 @@ class Edit extends Component
 
     public function duplicateSection(int $index): void
     {
+        $this->authorize(P::ManageLandingPages->value);
         if (! isset($this->sections[$index]) || count($this->sections) >= 30) {
             return;
         }
@@ -189,6 +194,7 @@ class Edit extends Component
 
     public function removeSection(int $index): void
     {
+        $this->authorize(P::ManageLandingPages->value);
         unset($this->sections[$index]);
         $this->sections = array_values($this->sections);
         $this->openSection = null;
@@ -196,6 +202,7 @@ class Edit extends Component
 
     public function addListItem(int $index, string $field): void
     {
+        $this->authorize(P::ManageLandingPages->value);
         $def = SectionTypes::all()[$this->sections[$index]['type'] ?? '']['fields'][$field] ?? null;
         if ($def && $def['type'] === 'list' && count($this->sections[$index]['data'][$field] ?? []) < ($def['max_items'] ?? 20)) {
             $this->sections[$index]['data'][$field][] = SectionTypes::emptyRow($def['fields']);
@@ -204,6 +211,7 @@ class Edit extends Component
 
     public function removeListItem(int $index, string $field, int $item): void
     {
+        $this->authorize(P::ManageLandingPages->value);
         unset($this->sections[$index]['data'][$field][$item]);
         $this->sections[$index]['data'][$field] = array_values($this->sections[$index]['data'][$field] ?? []);
     }
@@ -211,6 +219,7 @@ class Edit extends Component
     /** Start an image upload for a section field (target is checked against the registry). */
     public function setUploadTarget(string $target): void
     {
+        $this->authorize(P::ManageLandingPages->value);
         $this->uploadTarget = $this->isImageTarget($target) ? $target : '';
     }
 
@@ -259,6 +268,7 @@ class Edit extends Component
 
     public function addProduct(): void
     {
+        $this->authorize(P::ManageLandingPages->value);
         if (count($this->products) < 20) {
             $this->products[] = ['product_id' => null, 'variant_id' => null, 'label' => '', 'offer_price' => '', 'default_quantity' => 1, 'is_preselected' => count($this->products) === 0];
         }
@@ -266,6 +276,7 @@ class Edit extends Component
 
     public function removeProduct(int $index): void
     {
+        $this->authorize(P::ManageLandingPages->value);
         unset($this->products[$index]);
         $this->products = array_values($this->products);
     }
@@ -426,6 +437,7 @@ class Edit extends Component
 
     public function selectSection(int $index): void
     {
+        $this->authorize(P::ManageLandingPages->value);
         $this->openSection = isset($this->sections[$index]) ? $index : null;
         $this->tab = 'block';
         $this->panel = 'content';

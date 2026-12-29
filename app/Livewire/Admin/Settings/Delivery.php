@@ -77,6 +77,7 @@ class Delivery extends Component
 
     public function addZone(): void
     {
+        $this->authorize(P::ManageSettings->value);
         $this->zones[] = ['id' => null, 'name' => '', 'name_bn' => '', 'charge' => '', 'free_over' => '', 'days' => '', 'is_default' => false];
     }
 
@@ -145,8 +146,20 @@ class Delivery extends Component
             DeliveryZone::query()->whereNotIn('id', $keep)->delete();
 
             $validZones = array_flip($keep);
+            // One query for every district, not one per district (~64 in
+            // Bangladesh): only ids that really exist are written, and only
+            // the zone column changes.
+            $districtIds = District::query()->pluck('id')->all();
+            $rows = [];
             foreach ($this->districtZones as $districtId => $zoneId) {
-                District::query()->whereKey((int) $districtId)->update(['delivery_zone_id' => $zoneId && isset($validZones[(int) $zoneId]) ? (int) $zoneId : null]);
+                $districtId = (int) $districtId;
+                if (! in_array($districtId, $districtIds, true)) {
+                    continue;
+                }
+                $rows[] = ['id' => $districtId, 'delivery_zone_id' => $zoneId && isset($validZones[(int) $zoneId]) ? (int) $zoneId : null];
+            }
+            if ($rows !== []) {
+                District::query()->upsert($rows, ['id'], ['delivery_zone_id']);
             }
         });
 

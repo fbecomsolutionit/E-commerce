@@ -98,6 +98,12 @@ class OrderStatusService
             if ($to === OrderStatus::Scheduled) {
                 $note = trim('Follow up on '.$followUpAt->format('d M Y, h:i A').'. '.($note ?? ''));
             }
+            // Snapshot the total at delivery time (L-22): the customer
+            // counters must price total_spent at what was delivered, not at
+            // whatever the order total is edited to afterwards.
+            if ($to === OrderStatus::Delivered) {
+                $locked->delivered_total = $locked->total;
+            }
             if ($correction && $from !== $to && ! $from->canTransitionTo($to)) {
                 $note = trim('Status corrected. '.($note ?? ''));
             }
@@ -144,8 +150,12 @@ class OrderStatusService
             return;
         }
 
+        // Delivered prices total_spent at the total snapshotted when the
+        // order was delivered (delivered_total), falling back to the live
+        // total for orders delivered before the snapshot existed (L-22).
+        $deliveredTotal = $order->delivered_total ?? $order->total;
         $delta = fn (OrderStatus $s, int $sign) => match ($s) {
-            OrderStatus::Delivered => ['delivered_count' => $sign, 'total_spent' => $sign * $order->total],
+            OrderStatus::Delivered => ['delivered_count' => $sign, 'total_spent' => $sign * $deliveredTotal],
             OrderStatus::PartialDelivered => ['delivered_count' => $sign],
             OrderStatus::Cancelled, OrderStatus::Fraud => ['cancelled_count' => $sign],
             OrderStatus::Returned, OrderStatus::Returning, OrderStatus::FailedDelivery => ['returned_count' => $sign],

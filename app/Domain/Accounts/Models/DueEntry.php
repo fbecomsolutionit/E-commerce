@@ -121,13 +121,26 @@ class DueEntry extends Model
     public function recordPayment(array $data): DuePayment
     {
         $amount = (int) ($data['amount'] ?? 0);
-        if ($amount <= 0 || $amount > $this->remaining()) {
-            throw new \InvalidArgumentException('Pay at most the remaining due ('.number_format($this->remaining() / 100, 2).' ৳).');
+        if ($amount <= 0) {
+            throw new \InvalidArgumentException('Enter an amount above ৳0.');
         }
 
         return DB::transaction(function () use ($data, $amount) {
-            $payment = DuePayment::query()->create([
-                'due_entry_id' => $this->id,
+            // Lock the due row first and re-run the over-payment guard
+            // against the locked row: two collections at once must not
+            // over-collect the same due (M-8).
+            /** @var DueEntry $locked */
+            $locked = static::query()->whereKey($this->id)->lockForUpdate()->firstOrFail();
+            if ($amount > $locked->remaining()) {
+                throw new \InvalidArgumentException('Pay at most the remaining due ('.number_format($locked->remaining() / 100, 2).' ৳).');
+            }
+
+            // forceFill, not ::create(): DuePayment and CashTransaction are
+            // totally guarded ($guarded = ['*']), so ::create() always throws
+            // a MassAssignmentException — even in production. forceFill is
+            // the pattern the rest of the codebase uses.
+            $payment = (new DuePayment)->forceFill([
+                'due_entry_id' => $locked->id,
                 'cash_account_id' => $data['cash_account_id'] ?? null,
                 'amount' => $amount,
                 'paid_on' => $data['paid_on'] ?? now()->toDateString(),
@@ -135,23 +148,24 @@ class DueEntry extends Model
                 'note' => $data['note'] ?? null,
                 'user_id' => $data['user_id'] ?? null,
             ]);
+            $payment->save();
 
             if (! empty($data['cash_account_id'])) {
-                CashTransaction::query()->create([
+                (new CashTransaction)->forceFill([
                     'cash_account_id' => $data['cash_account_id'],
-                    'direction' => $this->kind === 'receivable' ? 'in' : 'out',
+                    'direction' => $locked->kind === 'receivable' ? 'in' : 'out',
                     'amount' => $amount,
-                    'category' => $this->kind === 'receivable' ? 'due_collection' : 'due_payment',
+                    'category' => $locked->kind === 'receivable' ? 'due_collection' : 'due_payment',
                     'reference_type' => DuePayment::class,
                     'reference_id' => $payment->id,
-                    'note' => 'Due: '.$this->party_name.($this->reference ? ' ('.$this->reference.')' : ''),
+                    'note' => 'Due: '.$locked->party_name.($locked->reference ? ' ('.$locked->reference.')' : ''),
                     'transacted_on' => $payment->paid_on->toDateString(),
                     'user_id' => $data['user_id'] ?? null,
-                ]);
+                ])->save();
             }
 
             // remaining() already counts the payment just created, so no second subtraction.
-            $this->forceFill(['status' => $this->remaining() <= 0 ? 'paid' : 'partial'])->save();
+            $locked->forceFill(['status' => $locked->remaining() <= 0 ? 'paid' : 'partial'])->save();
 
             return $payment;
         });

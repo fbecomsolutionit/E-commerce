@@ -103,6 +103,7 @@ class Offers extends Component
 
     public function addItem(): void
     {
+        $this->authorize(P::ManageCoupons->value);
         if (count($this->items) < 10) {
             $this->items[] = ['product_id' => null, 'variant_id' => null, 'quantity' => 1];
         }
@@ -110,12 +111,14 @@ class Offers extends Component
 
     public function removeItem(int $i): void
     {
+        $this->authorize(P::ManageCoupons->value);
         unset($this->items[$i]);
         $this->items = array_values($this->items);
     }
 
     public function addTier(): void
     {
+        $this->authorize(P::ManageCoupons->value);
         if (count($this->tiers) < 5) {
             $this->tiers[] = ['min_qty' => 2, 'percent' => '5'];
         }
@@ -123,12 +126,14 @@ class Offers extends Component
 
     public function removeTier(int $i): void
     {
+        $this->authorize(P::ManageCoupons->value);
         unset($this->tiers[$i]);
         $this->tiers = array_values($this->tiers);
     }
 
     public function cancel(): void
     {
+        $this->authorize(P::ManageCoupons->value);
         $this->freshForm();
         $this->formOpen = false;
     }

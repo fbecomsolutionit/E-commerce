@@ -55,6 +55,7 @@ class SmsCampaigns extends Component
 
     public function cancel(): void
     {
+        $this->authorize(P::ManageSms->value);
         $this->reset('creating', 'name', 'groupId', 'body', 'sendAt', 'schedule', 'viewing');
         $this->resetErrorBag();
     }
@@ -78,11 +79,17 @@ class SmsCampaigns extends Component
         }
 
         $campaign = $campaigns->create(auth()->user(), $group, $this->name, $this->body, $this->schedule ? $this->sendAt : null);
+        // The service also logs the bare event; this entry carries the detail the
+        // audit needs (id, name, recipients). There is no per-SMS price in the
+        // codebase, so no cost can be recorded here.
+        $audit->log('sms_campaign.created', $campaign, [], ['name' => $campaign->name, 'group' => $group->name, 'recipients' => $members, 'scheduled_at' => $this->schedule ? $this->sendAt : null]);
         if ($this->schedule) {
             $campaigns->schedule($campaign, $this->sendAt);
             $this->dispatch('hs-toast', message: 'Campaign scheduled for '.now()->parse($this->sendAt)->format('j M, h:i A').'.');
         } else {
             $campaigns->sendNow($campaign);
+            $campaign = $campaign->fresh() ?? $campaign;
+            $audit->log('sms_campaign.sent', $campaign, [], ['name' => $campaign->name, 'group' => $group->name, 'recipients' => (int) $campaign->total_recipients]);
             $this->dispatch('hs-toast', message: 'Campaign started — sending in batches.');
         }
         $this->cancel();
@@ -94,10 +101,13 @@ class SmsCampaigns extends Component
         $this->viewing = SmsCampaign::query()->findOrFail($id)->id;
     }
 
-    public function cancelCampaign(int $id, SmsCampaignService $campaigns): void
+    public function cancelCampaign(int $id, SmsCampaignService $campaigns, AuditLogger $audit): void
     {
         $this->authorize(P::ManageSms->value);
-        $campaigns->cancel(SmsCampaign::query()->findOrFail($id));
+        $campaign = SmsCampaign::query()->findOrFail($id);
+        $campaigns->cancel($campaign);
+        $campaign = $campaign->fresh() ?? $campaign;
+        $audit->log('sms_campaign.cancelled', $campaign, [], ['name' => $campaign->name, 'sent' => (int) $campaign->sent_count, 'recipients' => (int) $campaign->total_recipients]);
         $this->dispatch('hs-toast', message: 'Campaign cancelled. Messages already sent stay sent.');
     }
 

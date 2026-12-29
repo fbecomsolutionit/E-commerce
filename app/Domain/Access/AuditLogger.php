@@ -3,6 +3,7 @@
 namespace App\Domain\Access;
 
 use App\Domain\Access\Models\AuditLog;
+use App\Domain\Support\Phone;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
@@ -42,6 +43,14 @@ class AuditLogger
                 $values[$k] = $this->redact($v);
             } elseif (is_string($k) && Str::contains(Str::lower($k), self::REDACT)) {
                 $values[$k] = '[redacted]';
+            } elseif (is_string($v) && is_string($k) && Str::contains(Str::lower($k), 'phone')) {
+                // Defence in depth: a phone number must never reach the audit log in
+                // full, even if a call site forgets to mask it (the log is readable
+                // by staff without the view-phone permission).
+                $values[$k] = Phone::mask($v);
+            } elseif (is_string($v) && $k === 'value' && ($values['type'] ?? null) === 'phone') {
+                // A blocklist entry's value is a phone when its sibling type says so.
+                $values[$k] = Phone::mask($v);
             }
         }
 

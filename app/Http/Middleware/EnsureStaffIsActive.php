@@ -44,6 +44,40 @@ class EnsureStaffIsActive
     {
         $profile = '/'.ltrim((string) parse_url(route('admin.profile'), PHP_URL_PATH), '/');
 
-        return '/'.ltrim($request->path(), '/') === $profile;
+        if ('/'.ltrim($request->path(), '/') === $profile) {
+            return true;
+        }
+
+        // Livewire updates POST to /livewire/update, so the profile page itself never
+        // matches above — and a staff member who must set up 2FA could then never
+        // complete it (enableTwoFactor / confirmTwoFactor, and even typing the code,
+        // which is itself a Livewire update with no method call). Allow the update
+        // only when every component it touches is the Profile component: its actions
+        // only ever touch the signed-in user's own record.
+        return $this->isProfileLivewireUpdate($request);
+    }
+
+    /** A Livewire update whose every component is the My-profile component. */
+    private function isProfileLivewireUpdate(Request $request): bool
+    {
+        if (! $request->hasHeader('X-Livewire')) {
+            return false;
+        }
+        $components = $request->input('components');
+        if (! is_array($components) || $components === []) {
+            return false;
+        }
+        foreach ($components as $component) {
+            $snapshot = $component['snapshot'] ?? null;
+            if (is_string($snapshot)) {
+                $snapshot = json_decode($snapshot, true);
+            }
+            // The Livewire alias of App\Livewire\Admin\Profile.
+            if (! is_array($snapshot) || ($snapshot['memo']['name'] ?? null) !== 'admin.profile') {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

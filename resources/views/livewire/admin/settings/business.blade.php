@@ -85,7 +85,7 @@
                             </x-admin.settings-field>
                         @endforeach
                     </div>
-                    <x-admin.settings-field label="“Powered by HelloSquare” credit" for="f-attribution" help="Required by the HelloSquare licence; you choose where it appears.">
+                    <x-admin.settings-field label="“FB Ecom Solution IT” credit" for="f-attribution" help="Required by the FB Ecom Solution IT licence; you choose where it appears.">
                         <select id="f-attribution" class="input" wire:model="form.attribution_placement">
                             <option value="footer">In the footer</option>
                             <option value="about">On the About Us page</option>

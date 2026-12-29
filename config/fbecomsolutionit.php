@@ -9,6 +9,37 @@
 | used until a setting is saved.
 */
 
+// L-34: the chatbot and social keys are defined once here and reused by the
+// 'chatbot' / 'social' sections AND by 'overrides' below, so the two copies
+// cannot drift apart.
+$chatbot = [
+    'enabled' => env('FBECOMSOLUTIONIT_CHATBOT_ENABLED', false),
+    'text_enabled' => env('FBECOMSOLUTIONIT_CHATBOT_TEXT_ENABLED', true),
+    'voice_enabled' => env('FBECOMSOLUTIONIT_CHATBOT_VOICE_ENABLED', false),
+    'name' => env('FBECOMSOLUTIONIT_CHATBOT_NAME'),           // default: shop name + " সহকারী"
+    'greeting' => env('FBECOMSOLUTIONIT_CHATBOT_GREETING'),   // default greeting built from the name
+    'tone' => env('FBECOMSOLUTIONIT_CHATBOT_TONE', 'warm'),   // warm | formal | playful
+    'base_url' => env('FBECOMSOLUTIONIT_CHATBOT_BASE_URL', 'https://api.groq.com/openai/v1'),
+    'model' => env('FBECOMSOLUTIONIT_CHATBOT_MODEL', 'openai/gpt-oss-20b'), // stronger free option: openai/gpt-oss-120b
+    'api_key' => env('FBECOMSOLUTIONIT_CHATBOT_API_KEY'),
+    'stt_url' => env('FBECOMSOLUTIONIT_CHATBOT_STT_URL'),     // default: same as base_url
+    'stt_api_key' => env('FBECOMSOLUTIONIT_CHATBOT_STT_API_KEY'), // default: same as api_key
+    'stt_model' => env('FBECOMSOLUTIONIT_CHATBOT_STT_MODEL', 'whisper-large-v3-turbo'),
+    'tts_provider' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_PROVIDER', 'browser'), // browser | server
+    'tts_url' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_URL'),     // default: same as base_url
+    'tts_api_key' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_API_KEY'), // default: same as api_key
+    'tts_model' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_MODEL', 'tts-1'), // OpenAI default; for Groq use canopylabs/orpheus-v1-english
+    'tts_voice' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_VOICE'),
+    'tts_rate' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_RATE', 1),
+    'tts_pitch' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_PITCH', 1),
+    'daily_limit_per_customer' => env('FBECOMSOLUTIONIT_CHATBOT_DAILY_LIMIT', 20),
+    'monthly_limit' => env('FBECOMSOLUTIONIT_CHATBOT_MONTHLY_LIMIT', 1000),
+];
+$socialMeta = [
+    'meta_app_id' => env('META_APP_ID'),
+    'meta_app_secret' => env('META_APP_SECRET'),
+];
+
 return [
 
     // "demo" or "production". In production, mock integrations and demo data
@@ -28,7 +59,8 @@ return [
 
     // Testing only: adds a second fold-out group ("Test drawer") to the admin menu, so the browser tests
     // (and a developer) can check moving between pages inside two drawers. Never set on a real shop.
-    'test_menu' => (bool) env('HS_TEST_MENU', false),
+    // L-33: renamed from HS_TEST_MENU; the old name still works as a fallback.
+    'test_menu' => (bool) env('FBECOMSOLUTIONIT_TEST_MENU', env('HS_TEST_MENU', false)),
 
     // "Support" link at the bottom of the admin menu (opens the project's support page in a new tab).
     // Set FBECOMSOLUTIONIT_SUPPORT_URL= (empty) in .env to hide it.
@@ -55,7 +87,15 @@ return [
         'source_url' => env('FBECOMSOLUTIONIT_SOURCE_URL', 'https://github.com/torikulislam-coder/E-Commerce'),
     ],
 
+    // "Developed by" WhatsApp number in the footer credit (L-31).
+    'developer_whatsapp' => env('FBECOMSOLUTIONIT_DEVELOPER_WHATSAPP', '8801943264454'),
+
     // Add-ons (docs/ADDONS.md): folders searched for add-ons, and add-ons switched off (slugs).
+    // Trust boundary (M-22): an add-on is CODE. Only install add-ons from a source
+    // you trust, and never point an upload feature at storage/app/addons — any file
+    // written there becomes code on the next request. Add-ons that ship an
+    // integrity.json (sha256 of the folder, recorded when the add-on was packaged)
+    // are verified before they are loaded; a mismatch refuses the add-on.
     'addons' => [
         'paths' => [base_path('addons'), storage_path('app/addons')],
         'disabled' => array_values(array_filter(array_map('trim', explode(',', (string) env('FBECOMSOLUTIONIT_ADDONS_DISABLED', ''))))),
@@ -155,6 +195,9 @@ return [
 
     // Orders
     'orders' => [
+        // 'HS' is intentional, not a missed rename: order numbers printed before
+        // the rename start with HS-, and keeping the prefix avoids two prefixes
+        // in the same shop's history. Change ORDER_NUMBER_PREFIX in .env to rebrand it.
         'number_prefix' => env('ORDER_NUMBER_PREFIX', 'HS'),
     ],
 
@@ -167,29 +210,8 @@ return [
     // speech synthesis by default (free, no key); the same Groq key is the
     // Whisper fallback for browsers without it. The master toggle
     // (chatbot.enabled) hides the whole widget until the owner turns it on.
-    'chatbot' => [
-        'enabled' => env('FBECOMSOLUTIONIT_CHATBOT_ENABLED', false),
-        'text_enabled' => env('FBECOMSOLUTIONIT_CHATBOT_TEXT_ENABLED', true),
-        'voice_enabled' => env('FBECOMSOLUTIONIT_CHATBOT_VOICE_ENABLED', false),
-        'name' => env('FBECOMSOLUTIONIT_CHATBOT_NAME'),           // default: shop name + " সহকারী"
-        'greeting' => env('FBECOMSOLUTIONIT_CHATBOT_GREETING'),   // default greeting built from the name
-        'tone' => env('FBECOMSOLUTIONIT_CHATBOT_TONE', 'warm'),   // warm | formal | playful
-        'base_url' => env('FBECOMSOLUTIONIT_CHATBOT_BASE_URL', 'https://api.groq.com/openai/v1'),
-        'model' => env('FBECOMSOLUTIONIT_CHATBOT_MODEL', 'openai/gpt-oss-20b'), // stronger free option: openai/gpt-oss-120b
-        'api_key' => env('FBECOMSOLUTIONIT_CHATBOT_API_KEY'),
-        'stt_url' => env('FBECOMSOLUTIONIT_CHATBOT_STT_URL'),     // default: same as base_url
-        'stt_api_key' => env('FBECOMSOLUTIONIT_CHATBOT_STT_API_KEY'), // default: same as api_key
-        'stt_model' => env('FBECOMSOLUTIONIT_CHATBOT_STT_MODEL', 'whisper-large-v3-turbo'),
-        'tts_provider' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_PROVIDER', 'browser'), // browser | server
-        'tts_url' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_URL'),     // default: same as base_url
-        'tts_api_key' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_API_KEY'), // default: same as api_key
-        'tts_model' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_MODEL', 'tts-1'), // OpenAI default; for Groq use canopylabs/orpheus-v1-english
-        'tts_voice' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_VOICE'),
-        'tts_rate' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_RATE', 1),
-        'tts_pitch' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_PITCH', 1),
-        'daily_limit_per_customer' => env('FBECOMSOLUTIONIT_CHATBOT_DAILY_LIMIT', 20),
-        'monthly_limit' => env('FBECOMSOLUTIONIT_CHATBOT_MONTHLY_LIMIT', 1000),
-    ],
+    // L-34: defined once above ($chatbot) and reused by 'overrides'.
+    'chatbot' => $chatbot,
 
     // Social channels (Admin → Settings → Social media): ONLY Facebook and
     // WhatsApp. The AI brain is the same chatbot above — social replies use
@@ -197,8 +219,9 @@ return [
     // AI replies on/off. Tokens are stored encrypted in the database, never
     // in .env; only the Meta App ID/Secret may come from .env.
     'social' => [
-        'meta_app_id' => env('META_APP_ID'),
-        'meta_app_secret' => env('META_APP_SECRET'),
+        // L-34: defined once above ($socialMeta) and reused by 'overrides'.
+        'meta_app_id' => $socialMeta['meta_app_id'],
+        'meta_app_secret' => $socialMeta['meta_app_secret'],
         'webhook_verify_token' => env('SOCIAL_WEBHOOK_VERIFY_TOKEN'),
         'facebook_page_id' => '',
         'facebook_page_name' => '',
@@ -269,16 +292,19 @@ return [
         'ai.api_key' => env('AI_API_KEY'),
         'ai.model' => env('AI_MODEL'),
         'ai.base_url' => env('AI_BASE_URL'),
-        'chatbot.api_key' => env('FBECOMSOLUTIONIT_CHATBOT_API_KEY'),
-        'chatbot.base_url' => env('FBECOMSOLUTIONIT_CHATBOT_BASE_URL'),
-        'chatbot.model' => env('FBECOMSOLUTIONIT_CHATBOT_MODEL'),
-        'chatbot.stt_url' => env('FBECOMSOLUTIONIT_CHATBOT_STT_URL'),
-        'chatbot.stt_api_key' => env('FBECOMSOLUTIONIT_CHATBOT_STT_API_KEY'),
-        'chatbot.tts_url' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_URL'),
-        'chatbot.tts_api_key' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_API_KEY'),
-        'chatbot.tts_voice' => env('FBECOMSOLUTIONIT_CHATBOT_TTS_VOICE'),
-        'social.meta_app_id' => env('META_APP_ID'),
-        'social.meta_app_secret' => env('META_APP_SECRET'),
+        // L-34: derived from the single definitions above ($chatbot, $socialMeta).
+        'chatbot.api_key' => $chatbot['api_key'],
+        'chatbot.base_url' => $chatbot['base_url'],
+        'chatbot.model' => $chatbot['model'],
+        'chatbot.stt_url' => $chatbot['stt_url'],
+        'chatbot.stt_api_key' => $chatbot['stt_api_key'],
+        'chatbot.stt_model' => $chatbot['stt_model'],
+        'chatbot.tts_url' => $chatbot['tts_url'],
+        'chatbot.tts_api_key' => $chatbot['tts_api_key'],
+        'chatbot.tts_model' => $chatbot['tts_model'],
+        'chatbot.tts_voice' => $chatbot['tts_voice'],
+        'social.meta_app_id' => $socialMeta['meta_app_id'],
+        'social.meta_app_secret' => $socialMeta['meta_app_secret'],
     ],
 
     // Data retention (days). Personal data in incomplete checkouts is deleted

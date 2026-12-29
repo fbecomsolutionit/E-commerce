@@ -25,7 +25,15 @@ final class FeaturedProducts
         return Product::query()->where('is_featured', true)->when($except, fn ($q) => $q->whereKeyNot($except))->count();
     }
 
-    /** May one more product (not $productId) be featured? */
+    /**
+     * May one more product (not $productId) be featured?
+     *
+     * L-29: this check-then-set is deliberately not locked — two staff featuring at the
+     * same moment can exceed the limit by one, but the only effect is that the excess
+     * product never shows on the home grid (it is simply past the count), and the owner
+     * sees the count in Admin → Products. A lock here would need a shared row or a
+     * cache lock in both save paths for a cosmetic cap, so the race is accepted.
+     */
     public static function hasRoom(?int $productId = null): bool
     {
         return self::count($productId) < self::limit();

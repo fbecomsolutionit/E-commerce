@@ -61,6 +61,7 @@ class PaymentService
      */
     public function start(Order $order, string $gatewayKey, string $purpose = 'full'): array
     {
+        $this->assertPayable($order);
         $gateway = $this->gateways->enabled()[$gatewayKey] ?? throw new PaymentException(__('This payment method is not available.'));
         $amount = $this->amountFor($order, $purpose);
         if ($amount <= 0) {
@@ -83,6 +84,24 @@ class PaymentService
         $payment->forceFill(['gateway_payment_id' => $initiation->gatewayPaymentId, 'raw' => $initiation->raw ?: null])->save();
 
         return ['payment' => $payment, 'redirect' => $initiation->redirectUrl];
+    }
+
+    /**
+     * Order-status guard for taking money (M-5). Lives here so every caller
+     * — online pay, manual submit, manual approve — is covered, not just the
+     * storefront pay button. A delivered order may still take a payment when
+     * a genuine balance is due (e.g. partial COD collected later).
+     *
+     * @throws PaymentException
+     */
+    private function assertPayable(Order $order): void
+    {
+        if (in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Returned, OrderStatus::Duplicate, OrderStatus::Fraud], true)) {
+            throw new PaymentException(__('This order does not need a payment.'));
+        }
+        if ($order->status === OrderStatus::Delivered && $order->amountDue() <= 0) {
+            throw new PaymentException(__('This order does not need a payment.'));
+        }
     }
 
     /**
@@ -227,6 +246,7 @@ class PaymentService
         if (! $payment->isOpen() || $payment->gateway !== 'manual') {
             throw new PaymentException(__('This payment can no longer be changed.'));
         }
+        $this->assertPayable($payment->order()->firstOrFail());
         $payment->forceFill([
             'status' => 'pending',
             'note' => 'Customer says paid — TrxID '.$trxId,
@@ -243,6 +263,8 @@ class PaymentService
         if (! $payment->isOpen() || $payment->gateway !== 'manual') {
             throw new PaymentException('Only waiting manual payments can be approved.');
         }
+        // Mirror the start() guard: never mark a dead order paid (M-5).
+        $this->assertPayable($payment->order()->firstOrFail());
 
         try {
             DB::transaction(function () use ($payment, $by, $trxId) {
@@ -312,17 +334,82 @@ class PaymentService
             }
         }
 
-        DB::transaction(function () use ($payment, $amount, $already) {
+        // Only a confirmed refund moves the books (H-5). A refund that is
+        // still 'processing' at the gateway leaves paid_amount untouched —
+        // the money has not demonstrably left yet — and
+        // fbecomsolutionit:reconcile-refunds finalises it once the gateway
+        // confirms it (or staff mark it after checking the gateway portal).
+        // A manual refund is confirmed by the staff member recording it.
+        if ($refund->status === 'refunded' || $refund->status === 'manual') {
+            $this->applyRefundToOrder($payment, $amount);
+            $this->audit->log('payment.refunded', $payment, [], ['amount' => $amount, 'reason' => $reason, 'manual' => $refund->status === 'manual']);
+            RefundIssued::dispatch($payment->order()->firstOrFail(), $amount, $refundRef);
+        } else {
+            Log::info('Refund processing — paid_amount left untouched until the gateway confirms it', [
+                'refund' => $refund->refund_ref, 'payment' => $payment->id, 'amount' => $amount,
+            ]);
+        }
+
+        return $refund->refresh();
+    }
+
+    /** Reduce the order's paid_amount for a confirmed refund (order row locked, inside a transaction). */
+    private function applyRefundToOrder(Payment $payment, int $amount): void
+    {
+        DB::transaction(function () use ($payment, $amount) {
             $order = Order::query()->whereKey($payment->order_id)->lockForUpdate()->firstOrFail();
             $paid = max(0, $order->paid_amount - $amount);
             $order->forceFill(['paid_amount' => $paid, 'payment_status' => $paid === 0 ? 'refunded' : 'partial'])->save();
-            if ($already + $amount >= $payment->amount) {
+
+            $already = (int) $payment->refunds()->whereIn('status', ['refunded', 'manual'])->sum('amount');
+            if ($already >= $payment->amount) {
                 $payment->forceFill(['status' => 'refunded'])->save();
             }
         });
-        $this->audit->log('payment.refunded', $payment, [], ['amount' => $amount, 'reason' => $reason, 'manual' => $refund->status === 'manual']);
-        RefundIssued::dispatch($payment->order()->firstOrFail(), $amount, $refundRef);
+    }
 
-        return $refund;
+    /**
+     * Book a 'processing' refund the gateway has now confirmed: flip it to
+     * 'refunded' and deduct it from the order. Idempotent — a refund that is
+     * already 'refunded' (or 'manual') is returned untouched, so the
+     * reconcile command can safely retry it.
+     */
+    public function finaliseRefund(Refund $refund, ?User $by = null): Refund
+    {
+        if ($refund->status === 'refunded' || $refund->status === 'manual') {
+            return $refund;
+        }
+        if ($refund->status !== 'processing') {
+            throw new PaymentException('Only a processing refund can be finalised.');
+        }
+
+        $payment = $refund->payment()->firstOrFail();
+        $amount = $refund->amount;
+
+        $refund->forceFill(['status' => 'refunded'])->save();
+        $this->applyRefundToOrder($payment, $amount);
+
+        $this->audit->log('payment.refunded', $payment, [], ['amount' => $amount, 'reason' => $refund->reason, 'manual' => false]);
+        RefundIssued::dispatch($payment->order()->firstOrFail(), $amount, $refund->refund_ref);
+
+        return $refund->refresh();
+    }
+
+    /**
+     * Mark a 'processing' refund as failed at the gateway (staff checked the
+     * gateway portal and the money never left). paid_amount is untouched —
+     * nothing was ever deducted for a processing refund.
+     */
+    public function failRefund(Refund $refund, ?User $by = null, ?string $message = null): Refund
+    {
+        if ($refund->status !== 'processing') {
+            throw new PaymentException('Only a processing refund can be marked failed.');
+        }
+        $refund->forceFill(['status' => 'failed'])->save();
+        $this->audit->log('payment.refund_failed', $refund->payment()->firstOrFail(), [], [
+            'amount' => $refund->amount, 'message' => $message ?? 'Marked failed after a gateway-portal check.',
+        ]);
+
+        return $refund->refresh();
     }
 }

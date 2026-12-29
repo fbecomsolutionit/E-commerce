@@ -45,9 +45,16 @@ final class Money
         if (! preg_match('/^(\d+)(?:\.(\d+))?$/', $s, $m)) {
             return null;
         }
-        $fraction = str_pad(substr($m[2] ?? '', 0, 2), 2, '0');
+        // Round half-up on the third decimal instead of truncating: "1270.999"
+        // is 127100 poisha, not 127099 (L-19). A truncated poisha used to send
+        // a real payment to needs_review over 1 poisha.
+        $digits = $m[2] ?? '';
+        $fraction = (int) str_pad(substr($digits, 0, 2), 2, '0');
+        if (strlen($digits) > 2 && $digits[2] >= '5') {
+            $fraction++;
+        }
 
-        return (int) $m[1] * 100 + (int) $fraction;
+        return (int) $m[1] * 100 + $fraction;
     }
 
     /** Poisha → "1270.00" for gateway APIs. */

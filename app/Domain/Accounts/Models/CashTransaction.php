@@ -32,6 +32,7 @@ class CashTransaction extends Model
         'expense' => 'Expense',
         'due_collection' => 'Due collected',
         'due_payment' => 'Due paid',
+        'supplier_payment' => 'Supplier payment',
         'owner' => 'Owner deposit / withdrawal',
         'transfer' => 'Transfer between accounts',
         'other' => 'Other',

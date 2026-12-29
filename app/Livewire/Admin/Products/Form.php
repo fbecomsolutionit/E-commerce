@@ -212,6 +212,12 @@ class Form extends Component
         $this->images = $p->images->map(fn (ProductImage $i) => ['id' => $i->id, 'url' => $i->url('thumb'), 'alt' => (string) $i->alt])->all();
     }
 
+    /** The form's local-state actions need the same permission as opening it. */
+    private function authorizeForm(): void
+    {
+        $this->authorize($this->productId ? P::EditProducts->value : P::CreateProducts->value);
+    }
+
     // ---- Category + sub category (the design's two selects) ------------------
 
     /**
@@ -244,6 +250,7 @@ class Form extends Component
     /** Choose the main category; the sub category is cleared, other listings stay. */
     public function pickCategory(string $id): void
     {
+        $this->authorizeForm();
         $categories = Category::query()->get(['id', 'parent_id']);
         $pick = $this->categoryPick($categories);
         $id = ctype_digit($id) && $categories->contains('id', (int) $id) ? (int) $id : null;
@@ -253,6 +260,7 @@ class Form extends Component
     /** Choose a sub category under the chosen main category. */
     public function pickSubCategory(string $id): void
     {
+        $this->authorizeForm();
         $categories = Category::query()->get(['id', 'parent_id']);
         $pick = $this->categoryPick($categories);
         $sub = ctype_digit($id) ? $categories->firstWhere('id', (int) $id) : null;
@@ -263,6 +271,7 @@ class Form extends Component
     /** Stop listing the product in one of its extra categories. */
     public function removeCategory(int $id): void
     {
+        $this->authorizeForm();
         $this->categoryIds = array_values(array_filter($this->categoryIds, fn ($c) => (int) $c !== $id));
     }
 
@@ -271,6 +280,7 @@ class Form extends Component
     /** The design's "Add option" on a product with one price: turn it into a product with variations. */
     public function startVariations(): void
     {
+        $this->authorizeForm();
         if ($this->type !== 'simple') {
             return;
         }
@@ -282,6 +292,7 @@ class Form extends Component
 
     public function addOption(): void
     {
+        $this->authorizeForm();
         if (count($this->options) < 3) {
             $this->options[] = ['name' => '', 'values' => ''];
         }
@@ -289,6 +300,7 @@ class Form extends Component
 
     public function removeOption(int $index): void
     {
+        $this->authorizeForm();
         unset($this->options[$index]);
         $this->options = array_values($this->options);
     }
@@ -296,6 +308,7 @@ class Form extends Component
     /** Build every combination of option values, keeping existing rows (matched by title). */
     public function generateVariants(): void
     {
+        $this->authorizeForm();
         $axes = [];
         foreach ($this->options as $option) {
             $values = array_values(array_unique(array_filter(array_map('trim', explode(',', (string) $option['values'])))));
@@ -339,6 +352,7 @@ class Form extends Component
 
     public function removeVariant(int $index): void
     {
+        $this->authorizeForm();
         unset($this->variants[$index]);
         $this->variants = array_values($this->variants);
     }
@@ -347,11 +361,13 @@ class Form extends Component
 
     public function addBundleItem(): void
     {
+        $this->authorizeForm();
         $this->bundleItems[] = ['productId' => null, 'variantId' => null, 'quantity' => 1];
     }
 
     public function removeBundleItem(int $index): void
     {
+        $this->authorizeForm();
         unset($this->bundleItems[$index]);
         $this->bundleItems = array_values($this->bundleItems);
     }
@@ -360,6 +376,7 @@ class Form extends Component
 
     public function removeImage(int $index): void
     {
+        $this->authorizeForm();
         if (isset($this->images[$index])) {
             $this->removedImageIds[] = (int) $this->images[$index]['id'];
             unset($this->images[$index]);
@@ -369,6 +386,7 @@ class Form extends Component
 
     public function moveImage(int $index, int $direction): void
     {
+        $this->authorizeForm();
         $target = $index + $direction;
         if (isset($this->images[$index], $this->images[$target])) {
             [$this->images[$index], $this->images[$target]] = [$this->images[$target], $this->images[$index]];
@@ -382,6 +400,7 @@ class Form extends Component
 
     public function removeUpload(int $index): void
     {
+        $this->authorizeForm();
         unset($this->uploads[$index]);
         $this->uploads = array_values($this->uploads);
     }
@@ -454,7 +473,7 @@ class Form extends Component
             'variants.*.costPrice' => $money,
             'variants.*.stock' => ['required', 'integer', 'min:0', 'max:1000000'],
             'variants.*.isActive' => ['boolean'],
-            'variants.*.imageId' => ['nullable', 'integer', Rule::exists('product_images', 'id')],
+            'variants.*.imageId' => ['nullable', 'integer', Rule::exists('product_images', 'id')->where('product_id', (int) $this->productId)],
             'bundleItems' => [$this->type === 'bundle' ? 'required' : 'nullable', 'array', 'max:20'],
             'bundleItems.*.productId' => ['required', 'integer', Rule::exists('products', 'id')->whereNull('deleted_at')->whereNot('type', 'bundle')],
             'bundleItems.*.variantId' => ['nullable', 'integer', Rule::exists('product_variants', 'id')],

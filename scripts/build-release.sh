@@ -1,15 +1,30 @@
 #!/usr/bin/env bash
 # Builds the ready-to-run package of the current commit:
-#   dist/hellosquare-X.Y.Z.zip         complete shop (PHP packages + built CSS/JS included)
-#   dist/hellosquare-X.Y.Z.zip.sha256  checksum the in-app updater verifies
+#   dist/fbecomsolutionit-X.Y.Z.zip         complete shop (PHP packages + built CSS/JS included)
+#   dist/fbecomsolutionit-X.Y.Z.zip.sha256  checksum the in-app updater verifies
+#   dist/fbecomsolutionit-X.Y.Z.zip.sig     detached OpenSSL signature, when a signing key is set
 # Used for new installs (shared hosting, VPS installer) and for in-app updates.
 # Needs: git, php 8.3+ (zip extension), composer, node 20+. Run from the repository root:  bash scripts/build-release.sh
+#
+# Release signing (H-10): set FBECOMSOLUTIONIT_SIGNING_KEY to the path of the release
+# private key (PEM) and the ZIP is signed with `openssl dgst -sha256 -sign`.
+# The private key must NEVER be committed or put on a shop server: keep it on the
+# build machine only. Shops verify with the matching public key (see
+# Updater::verifySignature(): config fbecomsolutionit.updates.public_key, or the
+# file storage/app/updates/release-public-key.pem on the shop).
+# Make a keypair once with:
+#   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out release-private.pem
+#   openssl pkey -in release-private.pem -pubout -out release-public.pem
 set -Eeuo pipefail
 
 COMPOSER_BIN="${COMPOSER_BIN:-composer}"   # e.g. COMPOSER_BIN="php composer.phar"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION")"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION must look like 1.2.3 (got '$VERSION')"; exit 1; }
+# CR-1 smoke check: the in-app updater looks for Release::zipName($VERSION) — the file
+# this script produces must be exactly that name, or release shops see "no update".
+EXPECTED_ZIP="$(php -r 'require $argv[1]; echo App\Domain\Updates\Release::zipName(trim(file_get_contents($argv[2])));' "$ROOT/app/Domain/Updates/Release.php" "$ROOT/VERSION")"
+[[ "$EXPECTED_ZIP" == "fbecomsolutionit-$VERSION.zip" ]] || { echo "Release::zipName() says '$EXPECTED_ZIP' but this script builds 'fbecomsolutionit-$VERSION.zip' — fix the name mismatch before publishing."; exit 1; }
 PHP_MIN="$(php -r '$c = json_decode(file_get_contents($argv[1]), true); preg_match("/(\d+\.\d+(\.\d+)?)/", $c["require"]["php"], $m); echo count(explode(".", $m[1])) === 2 ? $m[1].".0" : $m[1];' "$ROOT/composer.json")"
 
 WORK="$(mktemp -d)"
@@ -34,8 +49,8 @@ rm -rf node_modules
 echo "==> File list with checksums (release-manifest.json)"
 php -r 'require "vendor/autoload.php"; App\Domain\Updates\Manifest::write(getcwd(), $argv[1], $argv[2]);' "$VERSION" "$PHP_MIN"
 
-ZIP="$ROOT/dist/hellosquare-$VERSION.zip"
-rm -f "$ZIP" "$ZIP.sha256"
+ZIP="$ROOT/dist/fbecomsolutionit-$VERSION.zip"
+rm -f "$ZIP" "$ZIP.sha256" "$ZIP.sig"
 echo "==> Packing $ZIP"
 # Packed with PHP (works the same on Linux, macOS and Windows Git Bash).
 php -r '
@@ -44,6 +59,14 @@ php -r '
   foreach ($it as $f) { $rel = "hellosquare/".str_replace("\\", "/", substr($f->getPathname(), strlen($base) + 1));
     $f->isDir() ? $zip->addEmptyDir($rel) : $zip->addFile($f->getPathname(), $rel); }
   $zip->close();' "$APP" "$ZIP"
-(cd "$ROOT/dist" && sha256sum "hellosquare-$VERSION.zip" > "hellosquare-$VERSION.zip.sha256")
+(cd "$ROOT/dist" && sha256sum "fbecomsolutionit-$VERSION.zip" > "fbecomsolutionit-$VERSION.zip.sha256")
+if [[ -n "${FBECOMSOLUTIONIT_SIGNING_KEY:-}" ]]; then
+  [[ -f "$FBECOMSOLUTIONIT_SIGNING_KEY" ]] || { echo "FBECOMSOLUTIONIT_SIGNING_KEY is set but the file does not exist: $FBECOMSOLUTIONIT_SIGNING_KEY"; exit 1; }
+  echo "==> Signing $ZIP"
+  openssl dgst -sha256 -sign "$FBECOMSOLUTIONIT_SIGNING_KEY" -out "$ZIP.sig" "$ZIP"
+  echo "    ✓ signature: fbecomsolutionit-$VERSION.zip.sig"
+else
+  echo "    ! No FBECOMSOLUTIONIT_SIGNING_KEY set: the release is published unsigned (checksum only)."
+fi
 
-echo "✓ dist/hellosquare-$VERSION.zip ($(du -h "$ZIP" | cut -f1)), PHP $PHP_MIN+"
+echo "✓ dist/fbecomsolutionit-$VERSION.zip ($(du -h "$ZIP" | cut -f1)), PHP $PHP_MIN+"

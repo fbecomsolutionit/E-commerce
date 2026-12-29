@@ -6,6 +6,7 @@ use App\Domain\Payments\Models\Payment;
 use App\Domain\Payments\PaymentManager;
 use App\Domain\Payments\PaymentService;
 use App\Http\Controllers\Controller;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -30,7 +31,18 @@ class PaymentCallbackController extends Controller
         abort_unless($payment && $payment->order, 404);
 
         $this->record($payment, $gateway, 'return', $request);
-        $payment = $payments->process($payment, $request, 'return');
+        try {
+            $payment = $payments->process($payment, $request, 'return');
+        } catch (LockTimeoutException $e) {
+            // Another process holds this payment's lock (concurrent return /
+            // IPN / reconcile). The payment is being checked, not failed:
+            // send the customer back to the pay page in its "still
+            // confirming" state instead of a 500 (L-18).
+            report($e);
+            $target = route('orders.pay', ['order' => $payment->order->order_number, 'key' => $payment->order->tracking_key, 'result' => 'pending']);
+
+            return redirect()->to($target, 303);
+        }
         $order = $payment->order;
 
         // 303 → normal GET page where the customer's session works again.
@@ -60,7 +72,17 @@ class PaymentCallbackController extends Controller
             return response()->json(['ok' => true, 'duplicate' => true]);
         }
         if ($payment) {
-            $payments->process($payment, $request, 'ipn');
+            try {
+                $payments->process($payment, $request, 'ipn');
+            } catch (LockTimeoutException $e) {
+                // The payment is locked by a concurrent return/reconcile.
+                // Answer 200 with a retry hint so the gateway stops
+                // retrying at once, and log it — the reconcile job will
+                // pick the payment up again (L-18).
+                report($e);
+
+                return response()->json(['ok' => true, 'retry' => true, 'message' => 'Payment is being processed, please retry later.']);
+            }
         }
 
         return response()->json(['ok' => true]);

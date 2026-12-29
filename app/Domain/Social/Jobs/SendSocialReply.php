@@ -10,6 +10,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Http\Request;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * One incoming social message, answered by the same AI brain as the website
@@ -90,13 +91,44 @@ class SendSocialReply implements ShouldQueue
             return;
         }
 
-        $result = $chatbot->reply($sessionId, $this->text, Request::create('/'), $channel, true);
+        $result = $this->limitedReply($chatbot, $sessionId, $channel, $conversation->state);
+        if ($result === null) {
+            return; // this sender hit the per-sender limit — no LLM call, nothing sent
+        }
 
         $text = $result['reply'];
         foreach (array_slice($result['products'] ?? [], 0, 3) as $p) {
             $text .= "\n• ".$p['name'].' — '.$p['price'].': '.$p['url'];
         }
         $this->send($sender, $text, SocialSender::QUICK_REPLIES);
+    }
+
+    /**
+     * M-12: per-sender rate limit on social AI replies — the same 8/min burst + 20/day
+     * the website widget has per IP — so one sender (or a group-chat echo) cannot burn
+     * the month's LLM allowance for everyone. Order-collection and SMS-code turns are
+     * never blocked, exactly like the widget (a code entry must always get through).
+     * Returns null when the sender is limited.
+     *
+     * @return array{reply: string, products: list<array<string, mixed>>, order: array|null, state: string, limited: bool}|null
+     */
+    private function limitedReply(ChatbotService $chatbot, string $sessionId, string $channel, ?string $state): ?array
+    {
+        if (in_array($state, ['collecting', 'awaiting_otp'], true)) {
+            return $chatbot->reply($sessionId, $this->text, Request::create('/'), $channel, true);
+        }
+        $senderKey = 'social-reply:'.$this->platform.':'.$this->senderId;
+        $dailyLimit = (int) settings('chatbot.daily_limit_per_customer', 20);
+        if (RateLimiter::tooManyAttempts($senderKey, 8)
+            || ($dailyLimit > 0 && RateLimiter::tooManyAttempts($senderKey.':day', $dailyLimit))) {
+            return null;
+        }
+        RateLimiter::hit($senderKey, 60);
+        if ($dailyLimit > 0) {
+            RateLimiter::hit($senderKey.':day', 86400);
+        }
+
+        return $chatbot->reply($sessionId, $this->text, Request::create('/'), $channel, true);
     }
 
     private function aiEnabled(string $channel): bool

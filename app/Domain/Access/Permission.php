@@ -15,7 +15,9 @@ enum Permission: string
     case ViewDashboard = 'dashboard.view';
     case ViewReports = 'reports.view';
     case ViewProfit = 'reports.profit';
+    case ExportProfit = 'reports.profit.export';
     case ManageExpenses = 'expenses.manage';
+    case ExportExpenses = 'expenses.export';
 
     case ManageProducts = 'products.manage';
     case CreateProducts = 'products.create';
@@ -30,6 +32,7 @@ enum Permission: string
     case CreateOrders = 'orders.create';
     case EditOrders = 'orders.edit';
     case GiveDiscounts = 'orders.discount';
+    case RefundPayments = 'orders.refund-payments';
     case ManageIncompleteCheckouts = 'checkouts.manage';
 
     case ManageCustomers = 'customers.manage';
@@ -69,7 +72,9 @@ enum Permission: string
             self::ViewDashboard => 'View dashboard',
             self::ViewReports => 'View reports',
             self::ViewProfit => 'See the profit report (buying prices and profit)',
+            self::ExportProfit => 'Export the profit report (CSV)',
             self::ManageExpenses => 'Add and change expenses',
+            self::ExportExpenses => 'Export expenses (CSV)',
             self::ManageProducts => 'Manage products (list & view)',
             self::CreateProducts => 'Create products',
             self::EditProducts => 'Edit products',
@@ -82,6 +87,7 @@ enum Permission: string
             self::CreateOrders => 'Create orders (phone orders)',
             self::EditOrders => 'Edit orders (products, customer details, charges)',
             self::GiveDiscounts => 'Give a staff discount or change product prices when creating or editing an order',
+            self::RefundPayments => 'Refund order payments',
             self::ManageIncompleteCheckouts => 'View incomplete checkouts',
             self::ManageCustomers => 'Manage customers',
             self::ViewCustomerPhone => 'View full customer phone numbers',
@@ -114,11 +120,11 @@ enum Permission: string
     public function group(): string
     {
         return match ($this) {
-            self::ViewDashboard, self::ViewReports, self::ViewProfit, self::ManageExpenses => 'General',
+            self::ViewDashboard, self::ViewReports, self::ViewProfit, self::ExportProfit, self::ManageExpenses, self::ExportExpenses => 'General',
             self::ManageProducts, self::CreateProducts, self::EditProducts,
             self::DeleteProducts, self::DesignProductPages, self::ManageCategories, self::ManageInventory, self::ExportProducts => 'Catalog',
             self::ManageOrders, self::UpdateOrderStatus, self::CreateOrders, self::EditOrders, self::GiveDiscounts,
-            self::ManageIncompleteCheckouts, self::ExportOrders => 'Orders',
+            self::ManageIncompleteCheckouts, self::RefundPayments, self::ExportOrders => 'Orders',
             self::ManageCustomers, self::ViewCustomerPhone, self::CheckCourierRecords, self::ExportCustomers => 'Customers',
             self::ManageCoupons, self::ManageLandingPages, self::ExportMarketing => 'Marketing',
             self::ManageReviews, self::ManageQuestions, self::ManageContent, self::ManageMedia => 'Content',

@@ -84,6 +84,7 @@ class Expenses extends Component
 
     public function cancel(): void
     {
+        $this->authorize(P::ManageExpenses->value);
         $this->reset('editing', 'expenseId', 'spentOn', 'kind', 'amount', 'note', 'deleting');
         $this->resetErrorBag();
     }
@@ -129,6 +130,7 @@ class Expenses extends Component
     public function export(AuditLogger $audit): StreamedResponse
     {
         $this->authorize(P::ManageExpenses->value);
+        $this->authorize(P::ExportExpenses->value);
         $audit->log('expenses.exported');
 
         return CsvDownload::make('expenses', ['Date', 'Type', 'Amount (Tk)', 'Note', 'Added by'], $this->query()->with('user')->latest('spent_on')->lazy(500),

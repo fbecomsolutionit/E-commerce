@@ -35,12 +35,30 @@ $host = preg_replace('/[^A-Za-z0-9.:-]/', '', (string) ($_SERVER['HTTP_HOST'] ??
 $base = rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php'))), '/');
 $base = preg_replace('~/public$~', '', (string) $base);
 
+// M-19: HTTP_HOST is attacker-controlled (anyone can send a spoofed Host: header),
+// so it is only trusted when it is this server's own name or address. Otherwise
+// APP_URL is left blank and the setup wizard — which requires the owner to type
+// and confirm the address — sets it. A poisoned APP_URL would feed password-reset
+// and verification links until the owner noticed.
+$hostNoPort = (string) preg_replace('/:\d+$/', '', $host);
+$serverAddr = (string) ($_SERVER['SERVER_ADDR'] ?? '');
+$serverName = (string) (gethostname() ?: '');
+$hostIsOwn = $hostNoPort === 'localhost'
+    || $hostNoPort === '127.0.0.1'
+    || $hostNoPort === '::1'
+    || ($serverAddr !== '' && $hostNoPort === $serverAddr)
+    || ($serverName !== '' && $hostNoPort === $serverName)
+    // sslip.io names encode the server IP (203.0.113.7.sslip.io): trust one only
+    // when the encoded IP is this server's own address.
+    || (preg_match('/^(\d+\.\d+\.\d+\.\d+)\.sslip\.io$/', $hostNoPort, $m) === 1 && $m[1] === $serverAddr);
+$appUrl = $hostIsOwn ? $scheme.'://'.$host.$base : '';
+
 $env = [
     'APP_NAME' => '"FB Ecom Solution IT"',
     'APP_ENV' => 'production',
     'APP_KEY' => 'base64:'.base64_encode(random_bytes(32)),
     'APP_DEBUG' => 'false',
-    'APP_URL' => $scheme.'://'.$host.$base, // only a guess: the setup page asks the owner to confirm it
+    'APP_URL' => $appUrl, // empty unless the host was this server's own name/IP: the setup wizard asks the owner to confirm it
     'APP_MODE' => 'production',
     'APP_TIMEZONE' => 'Asia/Dhaka',
     'APP_LOCALE' => 'en',
@@ -82,4 +100,8 @@ fclose($handle);
 if (! is_dir($root.'/storage/app')) {
     @mkdir($root.'/storage/app', 0755, true);
 }
-@file_put_contents($root.'/storage/app/setup-key.txt', strtoupper(bin2hex(random_bytes(5)))."\n");
+// L-38: 16 random bytes (128 bits, was 5 bytes / 40 bits), written 0600, and
+// deleted once setup completes (App\Domain\Setup\WebInstaller::install()).
+$keyFile = $root.'/storage/app/setup-key.txt';
+@file_put_contents($keyFile, strtoupper(bin2hex(random_bytes(16)))."\n");
+@chmod($keyFile, 0600);

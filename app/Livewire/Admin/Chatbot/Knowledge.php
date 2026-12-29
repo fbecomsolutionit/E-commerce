@@ -2,9 +2,11 @@
 
 namespace App\Livewire\Admin\Chatbot;
 
+use App\Domain\Access\AuditLogger;
 use App\Domain\Access\Permission as P;
 use App\Domain\Chatbot\Models\ChatbotKnowledge;
 use App\Domain\Chatbot\Models\ChatbotUnanswered;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -37,7 +39,7 @@ class Knowledge extends Component
         $this->authorize(P::ManageSettings->value);
     }
 
-    public function save(): void
+    public function save(AuditLogger $audit): void
     {
         // mount() runs only on the first render — Livewire update requests
         // do not run the page route's can: middleware, so authorize every
@@ -48,14 +50,18 @@ class Knowledge extends Component
             'answer' => ['required', 'string', 'max:2000'],
         ]);
         if ($this->editingId) {
-            ChatbotKnowledge::query()->findOrFail($this->editingId)
-                ->update(['question' => trim($this->question), 'answer' => trim($this->answer)]);
+            $row = ChatbotKnowledge::query()->findOrFail($this->editingId);
+            $old = $row->only(['question', 'answer']);
+            $row->update(['question' => trim($this->question), 'answer' => trim($this->answer)]);
+            $audit->log('chatbot.knowledge_updated', $row, $old, ['question' => self::summary($this->question)]);
         } else {
-            ChatbotKnowledge::query()->create(['question' => trim($this->question), 'answer' => trim($this->answer), 'is_active' => true]);
+            $row = ChatbotKnowledge::query()->create(['question' => trim($this->question), 'answer' => trim($this->answer), 'is_active' => true]);
+            $audit->log('chatbot.knowledge_created', $row, [], ['question' => self::summary($this->question)]);
         }
         if ($this->answeringId) {
             // The owner just saved the answer for this question: it is resolved now.
             ChatbotUnanswered::query()->whereKey($this->answeringId)->update(['resolved' => true]);
+            $audit->log('chatbot.unanswered_resolved', null, [], ['unanswered_id' => $this->answeringId, 'question' => self::summary($this->question)]);
         }
         $this->reset(['question', 'answer', 'editingId', 'answeringId']);
         $this->dispatch('hs-toast', ['message' => __('Saved.'), 'type' => 'success']);
@@ -73,20 +79,24 @@ class Knowledge extends Component
 
     public function cancelEdit(): void
     {
+        $this->authorize(P::ManageSettings->value);
         $this->reset(['question', 'answer', 'editingId', 'answeringId']);
     }
 
-    public function toggle(int $id): void
+    public function toggle(int $id, AuditLogger $audit): void
     {
         $this->authorize(P::ManageSettings->value);
         $row = ChatbotKnowledge::query()->findOrFail($id);
         $row->update(['is_active' => ! $row->is_active]);
+        $audit->log('chatbot.knowledge_toggled', $row, [], ['question' => self::summary($row->question), 'is_active' => $row->is_active]);
     }
 
-    public function delete(int $id): void
+    public function delete(int $id, AuditLogger $audit): void
     {
         $this->authorize(P::ManageSettings->value);
-        ChatbotKnowledge::query()->findOrFail($id)->delete();
+        $row = ChatbotKnowledge::query()->findOrFail($id);
+        $audit->log('chatbot.knowledge_deleted', $row, ['question' => self::summary($row->question)]);
+        $row->delete();
     }
 
     public function answerUnanswered(int $id): void
@@ -100,10 +110,18 @@ class Knowledge extends Component
         $this->answeringId = $row->id;
     }
 
-    public function resolve(int $id): void
+    public function resolve(int $id, AuditLogger $audit): void
     {
         $this->authorize(P::ManageSettings->value);
-        ChatbotUnanswered::query()->findOrFail($id)->update(['resolved' => true]);
+        $row = ChatbotUnanswered::query()->findOrFail($id);
+        $row->update(['resolved' => true]);
+        $audit->log('chatbot.unanswered_resolved', $row, [], ['question' => self::summary($row->question)]);
+    }
+
+    /** A short question summary for the audit log (answers are not logged). */
+    private static function summary(string $question): string
+    {
+        return Str::limit(trim($question), 120);
     }
 
     public function render()

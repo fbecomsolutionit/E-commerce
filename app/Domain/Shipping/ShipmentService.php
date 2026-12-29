@@ -8,6 +8,7 @@ use App\Domain\Orders\Models\Order;
 use App\Domain\Orders\OrderStatusService;
 use App\Domain\OrderSync\OrderSync;
 use App\Domain\Shipping\Couriers\CourierException;
+use App\Domain\Shipping\Couriers\CourierProvider;
 use App\Domain\Shipping\Couriers\TrackingUpdate;
 use App\Domain\Shipping\Enums\ShipmentStatus;
 use App\Domain\Shipping\Models\Shipment;
@@ -42,49 +43,107 @@ class ShipmentService
             throw CourierException::notConfigured($courierKey);
         }
 
-        // Lock the order row so two clicks cannot book two parcels.
-        return DB::transaction(function () use ($order, $driver, $by) {
+        // 1. Short transaction that only checks the order can be booked — the
+        // order row is NOT held across the courier HTTP call (M-3). Two
+        // clicks at once can both pass this check; the second one is caught
+        // in step 3 by the re-check + the DB guard on active shipments.
+        $locked = DB::transaction(function () use ($order) {
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $this->assertBookable($locked);
 
-            $sync = app(OrderSync::class);
-            if ($sync->manages($locked)) {
-                throw new CourierException($sync->lockedMessage());
-            }
-            if (! in_array($locked->status, self::BOOKABLE, true)) {
-                throw new CourierException('Only confirmed orders can be sent to a courier (this order is “'.$locked->status->label().'”).');
-            }
-            if (Shipment::query()->where('order_id', $locked->id)->where('is_active', true)->exists()) {
-                throw new CourierException('This order already has a parcel booked.');
-            }
-
-            $result = $driver->book($locked);
-
-            $shipment = (new Shipment)->forceFill([
-                'order_id' => $locked->id,
-                'courier' => $driver->key(),
-                'consignment_id' => $result->consignmentId,
-                'tracking_code' => $result->trackingCode,
-                'status' => $result->status,
-                'raw_status' => $result->rawStatus,
-                'cod_amount' => $locked->amountDue(),
-                'courier_fee' => $result->courierFee,
-                'response' => $result->response,
-                'booked_by' => $by?->id,
-                'booked_at' => now(),
-                'last_synced_at' => now(),
-            ]);
-            $shipment->save();
-            $this->event($shipment, new TrackingUpdate($result->consignmentId, $result->status, $result->rawStatus, now(), 'Booked with '.$driver->label()), 'booking');
-
-            if ($locked->status !== OrderStatus::ReadyToShip && $locked->status->canTransitionTo(OrderStatus::ReadyToShip)) {
-                $this->orders->transition($locked, OrderStatus::ReadyToShip, $by, 'Booked with '.$driver->label().' ('.$result->consignmentId.')');
-            }
-            if ($by) {
-                $this->audit->log('shipment.booked', $shipment, [], ['courier' => $driver->key(), 'consignment_id' => $result->consignmentId]);
-            }
-
-            return $shipment;
+            return $locked;
         });
+
+        // 2. Book the parcel at the courier OUTSIDE any transaction.
+        $result = $driver->book($locked);
+
+        // 3. Persist the shipment in its own transaction. If this fails, the
+        // courier already has the parcel — try to cancel it there and log
+        // loudly, so it never sits at the courier with no local record.
+        try {
+            $shipment = DB::transaction(function () use ($locked, $driver, $result, $by) {
+                $fresh = Order::query()->whereKey($locked->id)->lockForUpdate()->firstOrFail();
+                $this->assertBookable($fresh);
+
+                $shipment = (new Shipment)->forceFill([
+                    'order_id' => $fresh->id,
+                    'courier' => $driver->key(),
+                    'consignment_id' => $result->consignmentId,
+                    'tracking_code' => $result->trackingCode,
+                    'status' => $result->status,
+                    'raw_status' => $result->rawStatus,
+                    'cod_amount' => $fresh->amountDue(),
+                    'courier_fee' => $result->courierFee,
+                    'response' => $result->response,
+                    'booked_by' => $by?->id,
+                    'booked_at' => now(),
+                    'last_synced_at' => now(),
+                ]);
+                $shipment->save();
+                $this->event($shipment, new TrackingUpdate($result->consignmentId, $result->status, $result->rawStatus, now(), 'Booked with '.$driver->label()), 'booking');
+                if ($by) {
+                    $this->audit->log('shipment.booked', $shipment, [], ['courier' => $driver->key(), 'consignment_id' => $result->consignmentId]);
+                }
+
+                return $shipment;
+            });
+        } catch (Throwable $e) {
+            $this->cancelOrphan($driver, $result->consignmentId, $locked);
+            throw $e;
+        }
+
+        // 4. Move the order to Ready to ship AFTER the shipment is safely
+        // stored. If this fails (e.g. an OrderSync race), the parcel is
+        // still recorded locally — staff can move the order by hand — so the
+        // failure is logged, not thrown as a lost booking.
+        try {
+            $fresh = Order::query()->whereKey($locked->id)->firstOrFail();
+            if ($fresh->status !== OrderStatus::ReadyToShip && $fresh->status->canTransitionTo(OrderStatus::ReadyToShip)) {
+                $this->orders->transition($fresh, OrderStatus::ReadyToShip, $by, 'Booked with '.$driver->label().' ('.$result->consignmentId.')');
+            }
+        } catch (Throwable $e) {
+            Log::warning('Shipment booked but the order could not move to Ready to ship', [
+                'order' => $locked->order_number, 'consignment_id' => $result->consignmentId, 'error' => $e->getMessage(),
+            ]);
+        }
+
+        return $shipment;
+    }
+
+    /** The checks that must hold before a parcel is booked (run under the order row lock). */
+    private function assertBookable(Order $locked): void
+    {
+        $sync = app(OrderSync::class);
+        if ($sync->manages($locked)) {
+            throw new CourierException($sync->lockedMessage());
+        }
+        if (! in_array($locked->status, self::BOOKABLE, true)) {
+            throw new CourierException('Only confirmed orders can be sent to a courier (this order is “'.$locked->status->label().'”).');
+        }
+        if (Shipment::query()->where('order_id', $locked->id)->where('is_active', true)->exists()) {
+            throw new CourierException('This order already has a parcel booked.');
+        }
+    }
+
+    /**
+     * A parcel was booked at the courier but its local record could not be
+     * saved. Try to cancel it at the courier so it does not ship unseen;
+     * log loudly either way — a human must check the courier panel.
+     */
+    private function cancelOrphan(CourierProvider $driver, string $consignmentId, Order $order): void
+    {
+        $probe = (new Shipment)->forceFill(['courier' => $driver->key(), 'consignment_id' => $consignmentId]);
+        try {
+            $driver->cancel($probe);
+            Log::error('Shipment record failed after courier booking — parcel cancelled at the courier', [
+                'order' => $order->order_number, 'courier' => $driver->key(), 'consignment_id' => $consignmentId,
+            ]);
+        } catch (Throwable $e) {
+            Log::error('Shipment record failed after courier booking — parcel could NOT be cancelled, check the courier panel', [
+                'order' => $order->order_number, 'courier' => $driver->key(), 'consignment_id' => $consignmentId,
+                'cancel_error' => $e->getMessage(),
+            ]);
+        }
     }
 
     /** @return array{booked: int, failed: array<string, string>} */

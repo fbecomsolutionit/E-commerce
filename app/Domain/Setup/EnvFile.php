@@ -35,21 +35,38 @@ final class EnvFile
     /** @param array<string, string|bool|int|null> $values  null removes the line */
     public function set(array $values): void
     {
-        $lines = is_file($this->path) ? (file($this->path, FILE_IGNORE_NEW_LINES) ?: []) : [];
-        foreach ($values as $key => $value) {
-            if (! preg_match('/^[A-Z][A-Z0-9_]*$/', $key)) {
-                throw new RuntimeException("Bad .env key {$key}");
-            }
-            $lines = array_values(array_filter($lines, fn (string $l) => ! str_starts_with($l, $key.'=')));
-            if ($value !== null) {
-                $lines[] = $key.'='.self::quote($value);
-            }
+        // Guard the whole read-modify-write with a lock file: the tmp+rename
+        // below is atomic, but two concurrent set() calls could otherwise lose
+        // each other's changes. (The lock is a separate file because the rename
+        // swaps the .env inode — locking the .env itself would not exclude a
+        // second writer that opens the new inode.)
+        $lock = fopen($this->path.'.lock', 'c');
+        if ($lock === false) {
+            throw new RuntimeException('Could not lock '.$this->path);
         }
-        $tmp = $this->path.'.tmp';
-        if (file_put_contents($tmp, implode("\n", $lines)."\n") === false || ! rename($tmp, $this->path)) {
-            throw new RuntimeException('Could not write '.$this->path);
+        try {
+            if (! flock($lock, LOCK_EX)) {
+                throw new RuntimeException('Could not lock '.$this->path);
+            }
+            $lines = is_file($this->path) ? (file($this->path, FILE_IGNORE_NEW_LINES) ?: []) : [];
+            foreach ($values as $key => $value) {
+                if (! preg_match('/^[A-Z][A-Z0-9_]*$/', $key)) {
+                    throw new RuntimeException("Bad .env key {$key}");
+                }
+                $lines = array_values(array_filter($lines, fn (string $l) => ! str_starts_with($l, $key.'=')));
+                if ($value !== null) {
+                    $lines[] = $key.'='.self::quote($value);
+                }
+            }
+            $tmp = $this->path.'.tmp';
+            if (file_put_contents($tmp, implode("\n", $lines)."\n") === false || ! rename($tmp, $this->path)) {
+                throw new RuntimeException('Could not write '.$this->path);
+            }
+            @chmod($this->path, 0640);
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
         }
-        @chmod($this->path, 0640);
     }
 
     public static function quote(string|bool|int $value): string

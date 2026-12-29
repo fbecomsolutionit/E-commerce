@@ -99,7 +99,11 @@ class ChatbotService
         $greeting = trim((string) settings('chatbot.greeting', ''));
         $who = $name ? 'আসসালামু আলাইকুম, '.$name.'! আমি ' : 'আসসালামু আলাইকুম! আমি ';
 
-        return $greeting !== '' ? $greeting : $who.$this->agentName().'। কী খুঁজছেন বলুন — পণ্য খুঁজে দেব, আর অর্ডারও করে দেব।';
+        $text = $greeting !== '' ? $greeting : $who.$this->agentName().'। কী খুঁজছেন বলুন — পণ্য খুঁজে দেব, আর অর্ডারও করে দেব।';
+
+        // M-13 disclosure: the widget blade is not touched here — the first message the
+        // customer sees carries the line instead, so they know an external AI answers them.
+        return $text."\nAI সহকারী — উত্তর Groq AI দিয়ে তৈরি।";
     }
 
     /** @return array{provider: string, voice: string, rate: float, pitch: float} */
@@ -344,9 +348,10 @@ class ChatbotService
         );
         $products = [];
         $order = null;
-        // One count per user turn, not per tool round — the setting is
-        // "Maximum AI answers per month".
-        $this->countCall();
+        // L-24: count only after a successful response (see below) — a 429, a 5xx or a
+        // dropped connection must not eat the month's allowance. One count per user turn,
+        // not per tool round — the setting is "Maximum AI answers per month".
+        $counted = false;
 
         try {
             for ($round = 0; $round < self::MAX_TOOL_ROUNDS; $round++) {
@@ -366,6 +371,10 @@ class ChatbotService
                 if (! $response->successful()) {
                     Log::warning('Chatbot LLM error', ['status' => $response->status()]);
                     break;
+                }
+                if (! $counted) {
+                    $this->countCall();
+                    $counted = true;
                 }
                 $choice = $response->json('choices.0.message', []);
                 $calls = (array) ($choice['tool_calls'] ?? []);
@@ -402,14 +411,13 @@ class ChatbotService
         $shop = (string) settings('business.name', config('app.name'));
         $tone = (string) settings('chatbot.tone', 'warm');
 
-        // The customer already gave their name/phone (website pre-chat form
-        // or an earlier order): use them, never ask again.
+        // The customer already gave their name (website pre-chat form or an
+        // earlier order): use it, never ask again. The phone is deliberately
+        // NOT sent to the LLM (M-13) — toolCreateOrder() fills it in from the
+        // stored conversation when the model omits it.
         $known = '';
         if ($conversation->customer_name) {
             $known .= "\nThe customer's name is {$conversation->customer_name} — address them by name.";
-        }
-        if ($conversation->customer_phone) {
-            $known .= "\nThe customer's phone is {$conversation->customer_phone} — use it for the order, do not ask for it again.";
         }
 
         return 'You are '.$this->agentName().', the AI shopping assistant of the Bangladeshi online shop "'.$shop.'".'
@@ -552,6 +560,11 @@ class ChatbotService
         }
         $phone = Phone::normalize((string) ($args['phone'] ?? ''));
         if (! $phone) {
+            // M-13: the phone is no longer in the system prompt, so the model may omit it —
+            // fill it in server-side from the number the customer already gave in this chat.
+            $phone = Phone::normalize((string) ($conversation->customer_phone ?? ''));
+        }
+        if (! $phone) {
             return 'The phone number is not a valid Bangladeshi mobile. Ask the customer for it again.';
         }
         // "Confirm the total first" is enforced in code, not just the prompt:
@@ -648,14 +661,28 @@ class ChatbotService
         };
     }
 
-    /** Does the customer's latest message affirm the total? Same words as the keyword confirm step. */
+    /**
+     * Does the customer's latest message affirm the total? Same words as the keyword confirm step.
+     * Whole-word matches only (M-10): "book" / "look" must not confirm an order, and
+     * "ঠিকানা" / "ঠিক করতে" (address / fix) must not count as the bare "ঠিক" yes.
+     */
     private function isAffirmation(string $message): bool
     {
         $lower = mb_strtolower(trim($message));
+        // "I want to change the address / fix it" — the bare ঠিক inside it is not a yes.
+        $addressWord = str_contains($lower, 'ঠিকানা') || str_contains($lower, 'ঠিক করতে');
+        $words = preg_split('/[^\p{L}\p{N}]+/u', $lower) ?: [];
+        $affirm = ['হ্যাঁ', 'হ্যা', 'yes', 'ঠিক', 'কনফার্ম', 'confirm', 'ok', 'ওকে', 'জি'];
+        foreach ($words as $word) {
+            if ($word === 'ঠিক' && $addressWord) {
+                continue;
+            }
+            if (in_array($word, $affirm, true)) {
+                return true;
+            }
+        }
 
-        return str_contains($lower, 'হ্যাঁ') || str_contains($lower, 'হ্যা') || str_contains($lower, 'yes')
-            || str_contains($lower, 'ঠিক') || str_contains($lower, 'কনফার্ম') || str_contains($lower, 'confirm')
-            || str_contains($lower, 'ok') || str_contains($lower, 'ওকে') || str_contains($lower, 'জি');
+        return false;
     }
 
     /** Same items (product slug + quantity + variant), order-insensitive. */

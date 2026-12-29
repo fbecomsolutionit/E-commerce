@@ -11,6 +11,7 @@ use App\Domain\Catalog\Services\InventoryService;
 use App\Support\Export\CsvDownload;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -117,7 +118,11 @@ class Index extends Component
     {
         $this->authorize(P::ManageInventory->value);
         $product = Product::query()->with('variants')->findOrFail($this->countProductId ?? 0);
-        $changed = 0;
+        // Validate every row first, so a bad count cannot leave half the
+        // stock-take applied; then one transaction for all the writes (L-20).
+        // The per-row difference is computed from the locked row inside
+        // set()/adjust().
+        $toSet = [];
         foreach ($this->countRows($product) as $row) {
             $counted = (int) ($this->counts[$row['key']] ?? $row['stock']);
             if ($counted < 0) {
@@ -126,10 +131,16 @@ class Index extends Component
                 return;
             }
             if ($counted !== $row['stock']) {
-                $inventory->set($product, $row['variant'], $counted, 'correction', 'Stock take');
-                $changed++;
+                $toSet[] = [$row['variant'], $counted];
             }
         }
+        $changed = DB::transaction(function () use ($inventory, $product, $toSet) {
+            foreach ($toSet as [$variant, $counted]) {
+                $inventory->set($product, $variant, $counted, 'correction', 'Stock take');
+            }
+
+            return count($toSet);
+        });
         $audit->log('inventory.stock-take', $product, [], ['changed_rows' => $changed]);
         $this->cancelCount();
         $this->dispatch('hs-toast', message: $changed > 0

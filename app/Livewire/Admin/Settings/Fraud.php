@@ -92,11 +92,13 @@ class Fraud extends Component
 
     public function addBand(): void
     {
+        $this->authorize(P::ManageFraudRules->value);
         $this->bands[] = ['min' => 50, 'action' => 'otp'];
     }
 
     public function removeBand(int $i): void
     {
+        $this->authorize(P::ManageFraudRules->value);
         unset($this->bands[$i]);
         $this->bands = array_values($this->bands);
     }
@@ -173,7 +175,9 @@ class Fraud extends Component
         ], ['blockValue.regex' => 'Enter a valid mobile number.']);
 
         $entry = BlocklistEntry::query()->create(['type' => $this->blockType, 'value' => $this->blockValue, 'reason' => trim($this->blockReason) !== '' ? trim($this->blockReason) : 'Blocked by staff', 'user_id' => auth()->id()]);
-        $audit->log('blocklist.added', $entry, [], $entry->only(['type', 'value', 'reason']));
+        // Masked when the entry is a phone: the audit log is readable by staff
+        // without the view-phone permission.
+        $audit->log('blocklist.added', $entry, [], ['type' => $entry->type, 'value' => self::maskedBlocklistValue($entry->type, $entry->value), 'reason' => $entry->reason]);
         $this->reset('blockValue', 'blockReason');
     }
 
@@ -181,8 +185,13 @@ class Fraud extends Component
     {
         $this->authorize(P::ManageFraudRules->value);
         $entry = BlocklistEntry::query()->findOrFail($id);
-        $audit->log('blocklist.removed', $entry, $entry->only(['type', 'value', 'reason']));
+        $audit->log('blocklist.removed', $entry, ['type' => $entry->type, 'value' => self::maskedBlocklistValue($entry->type, $entry->value), 'reason' => $entry->reason]);
         $entry->delete();
+    }
+
+    private static function maskedBlocklistValue(string $type, string $value): string
+    {
+        return $type === 'phone' ? Phone::mask($value) : $value;
     }
 
     public function render(): View

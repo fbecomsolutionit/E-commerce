@@ -61,11 +61,8 @@ class Social extends Component
         $this->metaAppId = (string) $s->get('social.meta_app_id', '');
         $this->appSecretSaved = filled($s->get('social.meta_app_secret'));
         $this->verifyToken = (string) $s->get('social.webhook_verify_token', '');
-        if ($this->verifyToken === '') {
-            // The token Meta sends back with the webhook: generated once, then fixed.
-            $this->verifyToken = Str::random(32);
-            $s->set('social.webhook_verify_token', $this->verifyToken);
-        }
+        // A read must not write: the token is created on the first save below,
+        // not by merely opening this page.
         $this->facebookPageName = $s->get('social.facebook_page_name');
         $this->facebookConnected = filled($s->get('social.facebook_page_id')) && filled($s->get('social.facebook_page_token'));
         $this->facebookError = $s->get('social.facebook_error');
@@ -96,8 +93,13 @@ class Social extends Component
             'spamWords' => ['nullable', 'string', 'max:1000'],
         ]);
         $appIdChanged = trim($this->metaAppId) !== (string) $s->get('social.meta_app_id', '');
+        if ($this->verifyToken === '') {
+            // The token Meta sends back with the webhook: generated once, then fixed.
+            $this->verifyToken = Str::random(32);
+        }
         $s->setMany('social', [
             'meta_app_id' => trim($this->metaAppId) ?: null,
+            'webhook_verify_token' => $this->verifyToken,
             'facebook_comments_ai' => $this->facebookCommentsAi,
             'facebook_messenger_ai' => $this->facebookMessengerAi,
             'whatsapp_ai' => $this->whatsappAi,

@@ -62,15 +62,20 @@ class ReleaseSource
             return null;
         }
         $assets = collect((array) ($data['assets'] ?? []))->keyBy('name');
-        $zip = $assets->get(Release::zipName($version));
-        $sum = $assets->get(Release::zipName($version).'.sha256');
+        // CR-1: new releases use fbecomsolutionit-X.Y.Z.zip; a release that still carries the
+        // pre-rename hellosquare-X.Y.Z.zip is accepted too, so shops on an older updater
+        // (which only looks for the old name) keep finding new releases.
+        $zip = $assets->get(Release::zipName($version)) ?? $assets->get(Release::legacyZipName($version));
+        $sum = $zip ? $assets->get($zip['name'].'.sha256') : null;
         if (! $zip || ! $sum) {
             return null; // a release without the ready-made package cannot be installed from the panel
         }
+        // H-10: a detached OpenSSL signature (ZIP.sig), when the release carries one.
+        $sig = $assets->get($zip['name'].'.sig');
         // With a token (private repository) assets must be fetched through the API URL.
         $url = fn (array $asset) => config('fbecomsolutionit.updates.token') ? $asset['url'] : $asset['browser_download_url'];
 
-        return new Release($version, Str::limit((string) ($data['body'] ?? ''), 20000), $url($zip), $url($sum), $data['published_at'] ?? null);
+        return new Release($version, Str::limit((string) ($data['body'] ?? ''), 20000), $url($zip), $url($sum), $data['published_at'] ?? null, $sig ? $url($sig) : null);
     }
 
     private function api(): PendingRequest

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Purchasing;
 
+use App\Domain\Accounts\Models\CashTransaction;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\Services\InventoryService;
@@ -22,7 +23,11 @@ use InvalidArgumentException;
  * Deliberately NOT here: changing the product's cost_price on receipt (the
  * agreed cost is recorded on the purchase line; the catalog price stays as
  * the owner set it), and any due ledger — the due lives on the purchase
- * itself (total_paid / balance_due).
+ * itself (total_paid / balance_due). There is also no per-payment row
+ * (no PurchasePayment model): each supplier payment only moves the two
+ * counters, plus a CashTransaction when a cash account is given. That is a
+ * known audit gap — a future PurchasePayment row (like DuePayment) would
+ * let a payment be listed and reversed on its own.
  */
 class PurchaseService
 {
@@ -94,27 +99,40 @@ class PurchaseService
         }
 
         return DB::transaction(function () use ($order) {
-            $order->loadMissing('items.product', 'items.variant');
+            // Re-fetch under a row lock and re-check: two staff receiving the
+            // same order at once must not both add its lines to stock (H-3).
+            /** @var PurchaseOrder $locked */
+            $locked = PurchaseOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->isDraft()) {
+                throw new InvalidArgumentException('Only a draft purchase order can be received.');
+            }
+            $locked->loadMissing('items.product', 'items.variant');
 
-            foreach ($order->items as $item) {
+            foreach ($locked->items as $item) {
                 /** @var PurchaseOrderItem $item */
                 $product = $item->product;
                 $variant = $item->product_variant_id ? $item->variant : null;
                 if (! $product) {
                     throw new InvalidArgumentException('A product on this purchase order no longer exists.');
                 }
-                $this->inventory->adjust($product, $variant, $item->quantity, 'restock', $order,
-                    'Purchase '.$order->po_number.' received from '.$order->supplier->name);
+                $this->inventory->adjust($product, $variant, $item->quantity, 'restock', $locked,
+                    'Purchase '.$locked->po_number.' received from '.$locked->supplier->name);
             }
 
-            $order->forceFill(['status' => 'received', 'received_at' => now()])->save();
+            $locked->forceFill(['status' => 'received', 'received_at' => now()])->save();
 
-            return $order->refresh();
+            return $locked->refresh();
         });
     }
 
-    /** Pay the supplier part of what this purchase still owes (never more than the due). */
-    public function recordPayment(PurchaseOrder $order, int $amountPoisha): PurchaseOrder
+    /**
+     * Pay the supplier part of what this purchase still owes (never more than
+     * the due). When a cash account is given, the matching money-out movement
+     * is written in the same transaction, so the cash ledger stays true (M-9).
+     * The caller (Purchases page) passes the account the staff member chose;
+     * without one no cash movement is recorded.
+     */
+    public function recordPayment(PurchaseOrder $order, int $amountPoisha, ?int $cashAccountId = null, ?int $userId = null): PurchaseOrder
     {
         if ($order->status === 'cancelled') {
             throw new InvalidArgumentException('A cancelled purchase order takes no payments.');
@@ -122,16 +140,43 @@ class PurchaseService
         if ($amountPoisha <= 0) {
             throw new InvalidArgumentException('Enter an amount above ৳0.');
         }
-        if ($amountPoisha > $order->balance_due) {
-            throw new InvalidArgumentException('That is more than the ৳'.number_format($order->balance_due / 100, 2).' still due on this purchase.');
-        }
 
-        $order->forceFill([
-            'total_paid' => $order->total_paid + $amountPoisha,
-            'balance_due' => $order->balance_due - $amountPoisha,
-        ])->save();
+        return DB::transaction(function () use ($order, $amountPoisha, $cashAccountId, $userId) {
+            // Lock the row and re-check the cap against the locked values:
+            // two staff paying at once must not overpay the order (H-4).
+            /** @var PurchaseOrder $locked */
+            $locked = PurchaseOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status === 'cancelled') {
+                throw new InvalidArgumentException('A cancelled purchase order takes no payments.');
+            }
+            if ($amountPoisha > $locked->balance_due) {
+                throw new InvalidArgumentException('That is more than the ৳'.number_format($locked->balance_due / 100, 2).' still due on this purchase.');
+            }
 
-        return $order->refresh();
+            $locked->forceFill([
+                'total_paid' => $locked->total_paid + $amountPoisha,
+                'balance_due' => $locked->balance_due - $amountPoisha,
+            ])->save();
+
+            if ($cashAccountId !== null) {
+                // forceFill, not ::create(): CashTransaction is totally
+                // guarded ($guarded = ['*']), so ::create() always throws a
+                // MassAssignmentException — forceFill is the codebase pattern.
+                (new CashTransaction)->forceFill([
+                    'cash_account_id' => $cashAccountId,
+                    'direction' => 'out',
+                    'amount' => $amountPoisha,
+                    'category' => 'supplier_payment',
+                    'reference_type' => PurchaseOrder::class,
+                    'reference_id' => $locked->id,
+                    'note' => 'Supplier payment: '.$locked->po_number.' ('.$locked->supplier->name.')',
+                    'transacted_on' => now()->toDateString(),
+                    'user_id' => $userId,
+                ])->save();
+            }
+
+            return $locked->refresh();
+        });
     }
 
     /** A draft that will never arrive: no stock moves, the record stays for the books. */

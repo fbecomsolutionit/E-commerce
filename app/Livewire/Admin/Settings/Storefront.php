@@ -192,6 +192,7 @@ class Storefront extends Component
     /** End the preview (the shop shows the saved settings again). */
     public function endPreview(): void
     {
+        $this->authorize(P::ManageContent->value);
         StorefrontPreview::clear();
     }
 

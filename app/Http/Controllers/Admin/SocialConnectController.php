@@ -60,7 +60,10 @@ class SocialConnectController extends Controller
             return redirect()->route('admin.settings.social')
                 ->with('social_notice', ['type' => 'error', 'text' => 'Facebook লগইন হয়নি — আবার Connect চাপুন।']);
         }
-        if ((string) $request->query('state', '') !== (string) session('social_fb_state', '') || (string) $request->query('code', '') === '') {
+        $state = (string) $request->query('state', '');
+        $expected = (string) session('social_fb_state', '');
+        // hash_equals() throws on an empty string, so the empty checks come first.
+        if ($state === '' || $expected === '' || ! hash_equals($expected, $state) || (string) $request->query('code', '') === '') {
             return redirect()->route('admin.settings.social')
                 ->with('social_notice', ['type' => 'error', 'text' => 'লগইন যাচাই করা যায়নি — আবার Connect চাপুন।']);
         }
